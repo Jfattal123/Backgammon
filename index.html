@@ -1109,7 +1109,12 @@ function staticBoardSVG0(st, o) {
   // st.show = {p, pairs, color}: draw the position AFTER that move, with a faint outline where each moved
   // checker started, a ring on where it ended up, and one arrow per checker
   const shown = st.show && st.show.pairs && st.show.pairs.length ? afterMove(st.b, st.show.p, st.show.pairs) : null;
-  const B = shown ? shown.b : st.b;
+  const cmp = st.compare ? comparePlan(st.b, st.compare.p, st.compare.played, st.compare.best) : null;
+  const B = shown ? shown.b : cmp ? cmp.b : st.b;
+  if (cmp) for (const sh of cmp.shared) {   // where the shared part's checkers came from
+    const pt = g.stackPos(locOf(cmp.p, sh.from), sh.fk, sh.n0);
+    s += `<circle cx="${pt.x}" cy="${pt.y}" r="${G.CD / 2 - 3}" fill="#fff" fill-opacity=".06" stroke="#efe9dc" stroke-width="2.5" stroke-dasharray="5 5" opacity=".9"/>`;
+  }
   const col = st.show && st.show.color === 'green' ? '#5fd39b' : '#f2b84b';
   if (shown) for (const gh of shown.ghosts) {
     const pt = g.stackPos(gh.loc, gh.k, gh.n);
@@ -1138,7 +1143,8 @@ function staticBoardSVG0(st, o) {
   s += `<text x="${g.mx(G.RAILX)}" y="${G.H - G.FV - 118}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[0]}</text>`;
   s += `<text x="${g.mx(G.RAILX)}" y="${G.FV + 132}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[1]}</text>`;
   if (st.arrows) for (const ar of st.arrows) s += arrowsSVG(g, st.b, ar.p, ar.pairs, ar.color);
-  if (st.compare) s += compareSVG(g, st.b, st.compare.p, st.compare.played, st.compare.best);
+  if (cmp) s += compareOverlay(g, cmp, humanLight);
+  else if (st.compare) s += compareSVG(g, st.b, st.compare.p, st.compare.played, st.compare.best);
   if (shown) {
     // rings on the checkers that moved (and on any checker sent to the bar), then the arrows
     for (const m of shown.marks) {
@@ -1183,6 +1189,51 @@ function compareSVG(g, bb, p, played, best) {
   for (const st of A.filter(x => x.both)) s += `<path d="${path(st, 1)}" fill="none" stroke="#e9e4d8" stroke-width="3.5" stroke-linecap="round" marker-end="url(#mArrowW)" opacity=".8" pathLength="1"/>`;
   A.filter(x => !x.both).forEach((st, i) => { s += `<path d="${path(st, 1)}" fill="none" stroke="#f2b84b" stroke-width="5" stroke-linecap="round" marker-end="url(#mArrow)" pathLength="1" style="--d:${i * 90}ms"/>`; });
   onlyB.forEach((st, i) => { s += `<path d="${path(st, -1)}" fill="none" stroke="#5fd39b" stroke-width="5" stroke-linecap="round" marker-end="url(#mArrowG)" pathLength="1" style="--d:${(i + 1) * 90 + 120}ms"/>`; });
+  return s + '</g>';
+}
+// Compare, drawn on the position after the part both moves share (played out for real, with outlines
+// where those checkers came from and pale arrows). From there, what only your move does and what only
+// the best move does: arrows plus see-through checkers where each one would land, ringed gold / green.
+function comparePlan(bb, p, played, best) {
+  const A = moveSteps(bb, p, played), Bs = moveSteps(bb, p, best);
+  const used = new Set();
+  for (const a of A) { const j = Bs.findIndex((b, i) => !used.has(i) && b.from === a.from && b.to === a.to); if (j >= 0) { used.add(j); a.both = true; } }
+  const me = bb[p].slice(), opp = bb[1 - p].slice(), shared = [];
+  for (const a of A) {
+    if (!a.both) continue;
+    if (me[a.from] <= 0) return null;
+    const n0 = me[a.from], fk = n0 - 1;
+    me[a.from]--;
+    let tk;
+    if (a.to >= 0) { if (opp[23 - a.to] === 1) { opp[23 - a.to] = 0; opp[24]++; } tk = me[a.to]; me[a.to]++; }
+    else tk = R.off(me) - 1;
+    shared.push({ from: a.from, to: a.to, fk, n0, tk });
+  }
+  const b = []; b[p] = me; b[1 - p] = opp;
+  const pairsOf = (steps) => steps.flatMap(x => [x.from, x.to]);
+  const gold = moveSteps(b, p, pairsOf(A.filter(x => !x.both)));
+  const green = moveSteps(b, p, pairsOf(Bs.filter((_, i) => !used.has(i))));
+  for (const st of gold.concat(green)) if (b[p][st.from] <= 0 && !gold.concat(green).some(x => x.to === st.from)) return null;
+  return { p, b, shared, gold, green };
+}
+function compareOverlay(g, c, humanLight) {
+  const p = c.p, cc = checkerColors(p, humanLight), r = G.CD / 2 - 1;
+  const at = (loc, k) => g.stackPos(loc, k, Math.max(k + 1, 1));
+  const ends = (steps) => steps.filter((st, i) => !steps.slice(i + 1).some(x => x.from === st.to));
+  let s = '';
+  // see-through checkers where each move's own checkers land
+  const ghost = (st, col, inset) => {
+    const q = at(locOf(p, st.to), st.tk);
+    return `<g transform="translate(${q.x},${q.y})"><circle r="${r}" fill="${cc.fill}" stroke="${cc.rim}" stroke-width="1.2" opacity=".62"/><circle r="${r - inset}" fill="none" stroke="${col}" stroke-width="3.5"/></g>`;
+  };
+  for (const st of ends(c.gold)) if (st.to >= 0) s += ghost(st, '#f2b84b', 0);
+  for (const st of ends(c.green)) if (st.to >= 0) s += ghost(st, '#5fd39b', 5);
+  // arrows, each with a dark edge so it reads on the board
+  const arrow = (d, col, mk, w, delay) => `<path d="${d}" fill="none" stroke="rgba(10,18,20,.55)" stroke-width="${w + 4}" stroke-linecap="round" pathLength="1" style="--d:${delay}ms"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" marker-end="url(#${mk})" pathLength="1" style="--d:${delay}ms"/>`;
+  s += '<g class="mvarrows">';
+  c.shared.forEach((st) => { s += arrow(arrowPath(g, locOf(p, st.from), locOf(p, st.to), st.fk, Math.min(st.tk, 4), 1), '#efe9dc', 'mArrowW', 3.5, 0); });
+  c.gold.forEach((st, i) => { s += arrow(arrowPath(g, locOf(p, st.from), locOf(p, st.to), st.fk, st.tk, 1), '#f2b84b', 'mArrow', 5, 150 + i * 90); });
+  c.green.forEach((st, i) => { s += arrow(arrowPath(g, locOf(p, st.from), locOf(p, st.to), st.fk, st.tk, -1), '#5fd39b', 'mArrowG', 5, 330 + i * 90); });
   return s + '</g>';
 }
 // The board after player p plays `pairs`, plus where to draw outlines (where checkers left from) and rings
