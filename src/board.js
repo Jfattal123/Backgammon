@@ -6,21 +6,31 @@ const G = { FV: 26, PW: 64, TXT: 12 };
 //  standard (laptops, tablets, phones on their side): left rail for the cube and pip counts, tray on the right
 //  compact  (phones held upright): no side rail (cube sits on the bar, pip counts in the tray) so the
 //           points and checkers get as much of the narrow screen as possible
+//  slim     (phones on their side): the standard frame with thin number strips and a slim middle,
+//           so five checkers fit on a point at full size on a short screen
+// NUM = on-screen size (px) of the point numbers for that frame.
 G.FRAMES = {
-  standard: { F: 14, RAIL: 54, BAR: 58, TRAY: 66, CD: 59, TIN: 50, SLAB: 42, BAROFF: 47, RX: 18, FV: 26 },
-  compact: { F: 6, RAIL: 0, BAR: 46, TRAY: 46, CD: 60, TIN: 38, SLAB: 30, BAROFF: 54, RX: 10, FV: 30 }
+  standard: { F: 14, RAIL: 54, BAR: 58, TRAY: 66, CD: 59, TIN: 50, SLAB: 42, BAROFF: 47, RX: 18, FV: 26, MID: 100, NUM: 10.5 },
+  slim: { F: 8, RAIL: 54, BAR: 54, TRAY: 60, CD: 59, TIN: 46, SLAB: 40, BAROFF: 40, RX: 14, FV: 15, MID: 70, NUM: 6.5 },
+  compact: { F: 3, RAIL: 0, BAR: 36, TRAY: 36, CD: 63, TIN: 30, SLAB: 28, BAROFF: 54, RX: 8, FV: 19, MID: 100, NUM: 7.5 }
 };
-G.frameOf = (compact) => G.FRAMES[compact ? 'compact' : 'standard'];
-G.widthOf = (compact) => { const f = G.frameOf(compact); return 2 * f.F + f.RAIL + 12 * G.PW + f.BAR + f.TRAY; };
-G.midFor = (n) => n <= 4 ? 82 : 100;   // short boards get a slimmer middle strip
-G.heightOf = (compact, n, mid) => G.frameOf(compact).FV * 2 + 2 * n * G.frameOf(compact).CD + (mid || G.midFor(n));
-// Board text (point numbers, pip counts) is sized for the screen, not the board: about 10.5px however
-// big or small the board is drawn, within what the number strip can hold.
-G.setTextScale = function (pxPerUnit) { this.TXT = Math.max(11, Math.min(this.FV - 6, 10.5 / (pxPerUnit || 1))); };
-G.setFrame = function (compact) {
-  this.COMPACT = !!compact;
-  Object.assign(this, this.frameOf(compact));
-  this.W = this.widthOf(compact);
+G.kindOf = (k) => k === true || k === 'compact' ? 'compact' : k === 'slim' ? 'slim' : 'standard';
+G.frameOf = (k) => G.FRAMES[G.kindOf(k)];
+G.widthOf = (k) => { const f = G.frameOf(k); return 2 * f.F + f.RAIL + 12 * G.PW + f.BAR + f.TRAY; };
+G.midFor = (n, k) => k && G.kindOf(k) === 'slim' ? G.FRAMES.slim.MID : n <= 4 ? 82 : 100;   // short boards get a slimmer middle strip
+G.heightOf = (k, n, mid) => G.frameOf(k).FV * 2 + 2 * n * G.frameOf(k).CD + (mid || G.midFor(n, k));
+// Board text is sized for the screen, not the board. TXT: the point numbers (NUM px, within the strip);
+// LBL: pip counts and stack counts, about 10.5px however big or small the board is drawn.
+G.setTextScale = function (pxPerUnit) {
+  const k = pxPerUnit || 1;
+  this.TXT = Math.max(6, Math.min(this.FV - 3, this.NUM / k));
+  this.LBL = Math.max(11, Math.min(20, 10.5 / k));
+};
+G.setFrame = function (kind) {
+  this.FRAME = G.kindOf(kind);
+  this.COMPACT = this.FRAME === 'compact';
+  Object.assign(this, this.frameOf(kind));
+  this.W = this.widthOf(kind);
   this.FL = this.F + this.RAIL;                 // field left
   this.XR = this.FL + 6 * this.PW + this.BAR;   // right half start
   this.BARX = this.FL + 6 * this.PW + this.BAR / 2;
@@ -28,7 +38,7 @@ G.setFrame = function (compact) {
   this.RAILX = this.F + this.RAIL / 2;
 };
 G.setSlots = function (n, mid) {
-  this.SLOTS = n; this.MID = mid || this.midFor(n);
+  this.SLOTS = n; this.MID = mid || this.midFor(n, this.FRAME);
   this.PL = n * this.CD;             // point length
   this.FH = 2 * this.PL + this.MID;
   this.H = this.FV * 2 + this.FH;
@@ -36,11 +46,16 @@ G.setSlots = function (n, mid) {
 };
 G.setFrame(false);
 G.setSlots(5);
+G.TXT = 13; G.LBL = 13;
 // Pick the point length (checkers per point before stacks squeeze) for a w x h box. Pure: does not
 // change the current geometry. Big screens keep the classic 5 (or longer if there is spare height).
 // Small screens trade a little checker size for natural proportions: 4 is fine, 3 only when there is no other way.
 G.bestSlots = function (w, h, maxN = 10, compact = false) {
   const CD = this.frameOf(compact).CD, W = this.widthOf(compact);
+  if (G.kindOf(compact) === 'slim') {   // phones on their side: always five full-size checkers, more if there's room
+    const px = (n) => CD * Math.min(w / W, h / this.heightOf(compact, n));
+    let best = 5; for (let n = 6; n <= maxN; n++) if (px(n) >= px(5) * 0.99) best = n; return best;
+  }
   const px = (n) => CD * Math.min(w / W, h / this.heightOf(compact, n));
   if (px(5) >= 40) { let best = 5; for (let n = 5; n <= maxN; n++) if (px(n) >= px(5) * 0.99) best = n; return best; }
   const pen = { 3: 0.62, 4: 0.84 };
@@ -177,13 +192,15 @@ function boardBaseSVG(flip, opts = {}) {
   // points, with softened tips
   for (let i = 0; i < 24; i++) {
     const x = g.ptX(i), top = g.isTop(i), dir = top ? 1 : -1;
-    const y0 = top ? G.FV : G.H - G.FV, y1 = top ? G.FV + G.PL - 6 : G.H - G.FV - G.PL + 6;
+    // triangles keep a natural length (about 5½ checkers) even where a point holds more before squeezing
+    const TL = Math.min(G.PL, 5.6 * G.CD) - 6;
+    const y0 = top ? G.FV : G.H - G.FV, y1 = top ? G.FV + TL : G.H - G.FV - TL;
     const c = i % 2 === 0 ? (top ? 'url(#gPtAt)' : 'url(#gPtAb)') : (top ? 'url(#gPtBt)' : 'url(#gPtBb)');
     const hw = G.PW / 2 - 4;
     s += `<path d="M${x - hw},${y0} L${x - 3},${y1 - dir * 7} Q${x},${y1 + dir} ${x + 3},${y1 - dir * 7} L${x + hw},${y0} Z" fill="${c}" stroke="rgba(255,255,255,.07)" stroke-width="1"/>`;
     if (opts.numbers !== false) {
       const fs = G.TXT;
-      const ny = top ? G.FV / 2 + fs * 0.36 : G.H - G.FV / 2 + fs * 0.36;
+      const ny = top ? G.FV / 2 + fs * 0.36 : G.H - G.FV / 2 + fs * 0.36;   // centred in the number strip
       s += `<text class="ptnum" x="${x}" y="${ny}" text-anchor="middle" style="font-size:${fs}px">${i + 1}</text>`;
     }
   }
@@ -289,8 +306,8 @@ function arrowPath(g, fromLoc, toLoc, fromK, toK) {
 // Full static board snapshot as SVG string (review / previews).
 // st: {b:[b0,b1], dice:[d0,d1]|null, diceP, cube, owner, arrows:[{p, pairs, color}] }
 function staticBoardSVG(st, o) {
-  const savedRot = ROT, savedSlots = G.SLOTS, savedMid = G.MID, savedFrame = G.COMPACT, savedTxt = G.TXT; ROT = 0; G.setFrame(false); G.setSlots(5); G.TXT = 13;
-  try { return staticBoardSVG0(st, o); } finally { ROT = savedRot; G.setFrame(savedFrame); G.setSlots(savedSlots, savedMid); G.TXT = savedTxt; }
+  const savedRot = ROT, savedSlots = G.SLOTS, savedMid = G.MID, savedFrame = G.FRAME, savedTxt = G.TXT, savedLbl = G.LBL; ROT = 0; G.setFrame(false); G.setSlots(5); G.TXT = 13; G.LBL = 13;
+  try { return staticBoardSVG0(st, o); } finally { ROT = savedRot; G.setFrame(savedFrame); G.setSlots(savedSlots, savedMid); G.TXT = savedTxt; G.LBL = savedLbl; }
 }
 function staticBoardSVG0(st, o) {
   const flip = !!o.flip, humanLight = o.humanLight !== false;
@@ -449,17 +466,17 @@ function createBoard(svg, cb) {
       if (!ids.length) continue;
       const tp = g.stackPos({ t: 'off', p }, ids.length - 1, ids.length);
       const ty = p === 0 ? tp.y - 22 : tp.y + 22;
-      s += `<text x="${tp.x}" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${Math.min(G.TRAY * 0.42, G.TXT * 1.05)}" font-weight="700" fill="var(--board-text)" style="pointer-events:none;font-family:var(--font-num)"${trT(tp.x, ty)}>${ids.length}</text>`;
+      s += `<text x="${tp.x}" y="${ty}" text-anchor="middle" dominant-baseline="central" font-size="${Math.min(G.TRAY * 0.42, G.LBL * 1.05)}" font-weight="700" fill="var(--board-text)" style="pointer-events:none;font-family:var(--font-num)"${trT(tp.x, ty)}>${ids.length}</text>`;
     }
     cg.innerHTML = s;
     if (showPips && cb.pips) {
       const pp = cb.pips();
       const rx = g.mx(G.RAILX);
-      const fv = Math.min(19, G.TXT * 1.12), fl = Math.min(12, G.TXT * 0.72);
+      const fv = Math.min(19, G.LBL * 1.12), fl = Math.min(12, G.LBL * 0.72);
       const pipTxt = (y, v, lblDy) => `<text x="${rx}" y="${y}" text-anchor="middle" font-size="${fv}" font-weight="600" fill="var(--board-text)" style="font-family:var(--font-num)">${v}</text><text x="${rx}" y="${y + lblDy * fl / 9}" text-anchor="middle" font-size="${fl}" letter-spacing="1" fill="var(--board-text)" opacity=".7">PIPS</text>`;
       if (G.COMPACT) {
         // compact: in the tray, beside the middle (yours below, theirs above)
-        const fv = Math.min(G.TRAY * 0.5, G.TXT), fl = Math.min(11, fv * 0.55);
+        const fv = Math.min(G.TRAY * 0.5, G.LBL), fl = Math.min(11, fv * 0.55);
         const tx = g.mx(G.TRAYX), t = (y, v) => `<text x="${tx}" y="${y}" text-anchor="middle" font-size="${fv}" font-weight="600" fill="var(--board-text)" style="font-family:var(--font-num)">${v}</text>`;
         const lbl = (y) => `<text x="${tx}" y="${y}" text-anchor="middle" font-size="${fl}" letter-spacing=".5" fill="var(--board-text)" opacity=".7">PIPS</text>`;
         layers.pips.innerHTML = pp ? t(G.MIDY + 8 + fv, pp[0]) + lbl(G.MIDY + 10 + fv + fl) + t(G.MIDY - 8 - fl - 2, pp[1]) + lbl(G.MIDY - 6) : '';
@@ -653,13 +670,10 @@ function createBoard(svg, cb) {
   // pose (while the dice are in the air): per die {dx, dy, rot, sc, v}, keyed by position (or by player for the opening roll)
   function drawDice(st, pose) {
     diceState = st;
-    if (!pose && cb.barDice) cb.barDice(st);
     if (!st) { layers.dice.innerHTML = ''; return; }
-    // phones held upright show your dice in the big control bar under the board, so not twice
-    if (!st.single && st.p === 0 && cb.isPortrait && cb.isPortrait()) { layers.dice.innerHTML = ''; return; }
     const c = g.diceCenter(st.p), col = diceColors(st.p, humanLight);
     const P = (k) => (pose && pose[k]) || {};
-    const DS = G.COMPACT ? 76 : 52, gap = DS * 0.635;   // upright phones draw the board small, so the dice are larger on it
+    const DS = G.COMPACT ? 92 : 52, gap = DS * 0.64;   // upright phones draw the board small, so the dice are larger on it
     const at = (q, k) => ({ x: q.x + (P(k).dx || 0), y: q.y + (P(k).dy || 0) });
     let s = '';
     const vals = st.vals;
@@ -694,7 +708,6 @@ function createBoard(svg, cb) {
     if (dur > 0) {
       const t0 = performance.now(), my = gen;
       const keys = st.single ? st.single.map(([pp]) => pp) : [0, 1];
-      const inBoard = !!st.single || st.p !== 0 || !(cb.isPortrait && cb.isPortrait());
       const rnd = () => 1 + Math.floor(Math.random() * 6);
       const th = keys.map((key, i) => {
         const c = g.diceCenter(st.single ? key : st.p);
@@ -713,8 +726,7 @@ function createBoard(svg, cb) {
             const hop = Math.abs(Math.sin(Math.min(1, tt * 1.18) * Math.PI * 1.5)) * (1 - tt);
             pose[keys[i]] = { dx: d.dx * (1 - e), dy: d.dy * (1 - e), rot: d.rot * (1 - e), sc: 1 + 0.3 * hop + 0.25 * (1 - e), v: d.v };
           });
-          if (inBoard) drawDice(st, pose);
-          else if (changed && cb.barDice) cb.barDice({ ...st, rolling: true, faces: th.map(d => d.v) });
+          drawDice(st, pose);
           requestAnimationFrame(step);
         }
         requestAnimationFrame(step);
@@ -803,7 +815,7 @@ function createBoard(svg, cb) {
     if (!text) { el.innerHTML = ''; return; }
     const c = g.halfCenter(side);
     const tw = Math.max(96, String(text).length * 8.4 + 62), dots = [0, 1, 2].map(i => `<circle class="sdot" style="animation-delay:${i * .14}s" cx="${-tw / 2 + 20 + i * 9}" cy="0" r="3.2" fill="#f2b84b"/>`).join('');
-    const sk = Math.min(2, Math.max(1, G.TXT / 12)).toFixed(2);   // readable however small the board is drawn
+    const sk = Math.min(2, Math.max(1, G.LBL / 12)).toFixed(2);   // readable however small the board is drawn
     el.innerHTML = `<g transform="translate(${c.x},${c.y})${trG()} scale(${sk})"><g class="spill"><rect x="${-tw / 2}" y="-19" width="${tw}" height="38" rx="19" fill="rgba(8,16,18,.55)" stroke="rgba(255,255,255,.08)" stroke-width="1"/>
       ${dots}<text x="${-tw / 2 + 48}" y="5" font-size="14" font-weight="600" fill="#e6ece9">${esc(text)}</text></g></g>`;
   }
@@ -977,7 +989,7 @@ function createBoard(svg, cb) {
   build();
   return {
     rebuild(b, o) {
-      if (o) { flip = !!o.flip; humanLight = o.humanLight !== false; showPips = o.pips !== false; if (o.rot != null) rot = o.rot; if (o.slots) slots = o.slots; if (o.compact != null) compact = !!o.compact; mid = o.mid || 0; }
+      if (o) { flip = !!o.flip; humanLight = o.humanLight !== false; showPips = o.pips !== false; if (o.rot != null) rot = o.rot; if (o.slots) slots = o.slots; if (o.compact != null) compact = o.compact === 'slim' ? 'slim' : !!o.compact; mid = o.mid || 0; }
       G.setFrame(compact); G.setSlots(slots, mid);
       if (o && o.px) G.setTextScale(o.px.w / G.W);
       build(); setPositions(b);

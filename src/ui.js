@@ -23,7 +23,7 @@ function isPortrait() {
 // upright phones get the compact frame with the controls underneath; everything else the standard frame.
 // The point length (checkers before a stack squeezes) and the exact pixel size follow from the space.
 // Nothing here changes the board itself; board.rebuild applies it.
-const ACTBAR_SPACE = 78; // big buttons + dice under the board on upright phones
+const ACTBAR_SPACE = 66; // the big buttons under the board on upright phones
 function boardLayout() {
   const app = document.getElementById('app');
   const portrait = isPortrait();
@@ -39,18 +39,21 @@ function boardLayout() {
   if (portrait) {
     // upright phones: the board spans the width; points stay a natural length (6 checkers) and the
     // middle strip (dice, cube, messages) grows to use the height, like a real board seen from above
+    // the dice sit in the middle strip (in your half), so it keeps room for them
     const k = w / W, CD = G.frameOf(true).CD;
     let slots = 6, room = h / k - 2 * G.frameOf(true).FV;
-    while (slots > 4 && room - 2 * slots * CD < 100) slots--;
-    while (slots < 8 && room - 2 * slots * CD > 400) slots++;   // very tall screens: a little longer points
-    const mid = Math.max(100, Math.min(420, Math.round(room - 2 * slots * CD)));
+    while (slots > 5 && room - 2 * slots * CD < 150) slots--;
+    while (slots < 7 && room - 2 * slots * CD > 330) slots++;   // tall screens: stacks run longer before squeezing
+    const mid = Math.max(130, Math.min(600, Math.round(room - 2 * slots * CD)));
     const H = G.heightOf(true, slots, mid), kk = Math.min(k, h / H);
     return { rot: 0, compact, slots, mid, px: { w: W * kk, h: H * kk } };
   }
-  const slots = G.bestSlots(w, h, 10, compact);
-  const H = G.heightOf(compact, slots);
-  const k = Math.min(w / W, h / H);
-  return { rot: 0, compact, slots, mid: 0, px: { w: W * k, h: H * k } };
+  // phones on their side (short screens): the slim frame, so five checkers sit on a point at full size
+  const frame = h < 560 ? 'slim' : false, FW = G.widthOf(frame);
+  const slots = G.bestSlots(w, h, 10, frame);
+  const H = G.heightOf(frame, slots);
+  const k = Math.min(w / FW, h / H);
+  return { rot: 0, compact: frame, slots, mid: 0, px: { w: FW * k, h: H * k } };
 }
 const dotStyle = (p) => `background:${(p === 0) === Settings.humanLight ? '#f2efe9' : '#1a1d21'}`;
 
@@ -737,7 +740,7 @@ const UI = (() => {
     const el = $('#actbar');
     const portrait = document.getElementById('app').classList.contains('portrait');
     const btns = portrait ? bar.btns : [];
-    const dice = portrait && bar.dice && !bar.dice.single && bar.dice.p === 0 ? bar.dice : null;
+    const dice = null;   // the dice are on the board now, in your half
     if (!btns.length && !dice) { el.hidden = true; el.innerHTML = ''; bar.shown = new Set(); return; }
     let mid = '';
     if (dice) {
