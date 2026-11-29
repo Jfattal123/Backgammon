@@ -316,8 +316,17 @@ function staticBoardSVG0(st, o) {
   s += boardBaseSVG(flip, { numbers: true });
   let id = 0;
   const counts = {};
+  // st.show = {p, pairs, color}: draw the position AFTER that move, with a faint outline where each moved
+  // checker started, a ring on where it ended up, and one arrow per checker
+  const shown = st.show && st.show.pairs && st.show.pairs.length ? afterMove(st.b, st.show.p, st.show.pairs) : null;
+  const B = shown ? shown.b : st.b;
+  const col = st.show && st.show.color === 'green' ? '#5fd39b' : '#f2b84b';
+  if (shown) for (const gh of shown.ghosts) {
+    const pt = g.stackPos(gh.loc, gh.k, gh.n);
+    s += `<circle cx="${pt.x}" cy="${pt.y}" r="${G.CD / 2 - 3}" fill="${col}" fill-opacity=".08" stroke="${col}" stroke-width="2.5" stroke-dasharray="5 5" opacity=".9"/>`;
+  }
   for (let p = 0; p < 2; p++) {
-    const b = st.b[p];
+    const b = B[p];
     for (let idx = 0; idx <= 24; idx++) {
       const loc = locOf(p, idx);
       for (let k = 0; k < b[idx]; k++) { const pt = g.stackPos(loc, k, b[idx]); s += checkerSVG(id++, p, humanLight, pt.x, pt.y, false); }
@@ -339,12 +348,50 @@ function staticBoardSVG0(st, o) {
   s += `<text x="${g.mx(G.RAILX)}" y="${G.H - G.FV - 118}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[0]}</text>`;
   s += `<text x="${g.mx(G.RAILX)}" y="${G.FV + 132}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[1]}</text>`;
   if (st.arrows) for (const ar of st.arrows) s += arrowsSVG(g, st.b, ar.p, ar.pairs, ar.color);
+  if (shown) {
+    // rings on the checkers that moved (and on any checker sent to the bar), then the arrows
+    for (const m of shown.marks) {
+      const pt = g.stackPos(m.loc, m.k, m.n);
+      s += `<circle cx="${pt.x}" cy="${pt.y}" r="${G.CD / 2 + 1}" fill="none" stroke="${m.hit ? '#e5674f' : col}" stroke-width="3.5"/>`;
+    }
+    s += `<g class="mvarrows">${arrowsSVG(g, st.b, st.show.p, st.show.pairs, st.show.color, true)}</g>`;
+  }
   s += `</svg>`;
   return s;
 }
+// The board after player p plays `pairs`, plus where to draw outlines (where checkers left from) and rings
+// (where the moved checkers, and any that were hit, ended up). A checker moving twice counts once.
+function afterMove(bb, p, pairs) {
+  const me = bb[p].slice(), opp = bb[1 - p].slice();
+  const startN = bb[p].slice();
+  const left = {}, landed = {}; let hits = 0;
+  for (let i = 0; i + 1 < pairs.length; i += 2) {
+    const from = pairs[i], to = pairs[i + 1];
+    if (from < 0) break;
+    if (landed[from]) landed[from]--; else left[from] = (left[from] || 0) + 1;   // a checker that already moved
+    me[from]--;
+    if (to >= 0) { me[to]++; if (opp[23 - to] === 1) { opp[23 - to] = 0; opp[24]++; hits++; } }
+    landed[to] = (landed[to] || 0) + 1;
+  }
+  const b = [], ghosts = [], marks = [];
+  b[p] = me; b[1 - p] = opp;
+  for (const f in left) {
+    const idx = +f, n = startN[idx], loc = locOf(p, idx);
+    for (let j = 0; j < left[f]; j++) ghosts.push({ loc, k: n - 1 - j, n });
+  }
+  for (const t in landed) {
+    const idx = +t; if (!landed[t]) continue;
+    const loc = locOf(p, idx);
+    if (idx < 0) { const n = R.off(me); for (let j = 0; j < landed[t]; j++) marks.push({ loc, k: n - 1 - j, n }); continue; }
+    const n = me[idx];
+    for (let j = 0; j < landed[t]; j++) marks.push({ loc, k: n - 1 - j, n });
+  }
+  for (let j = 0; j < hits; j++) { const n = opp[24]; marks.push({ loc: locOf(1 - p, 24), k: n - 1 - j, n, hit: true }); }
+  return { b, ghosts, marks };
+}
 
 // Draws arrows for a move by player p (gnubg pairs in p's indexing) starting from boards bb
-function arrowsSVG(g, bb, p, pairs, color) {
+function arrowsSVG(g, bb, p, pairs, color, drawIn) {
   if (!pairs || !pairs.length) return '';
   const me = bb[p].slice(), opp = bb[1 - p].slice();
   const col = color === 'green' ? '#5fd39b' : '#f2b84b';
@@ -358,7 +405,7 @@ function arrowsSVG(g, bb, p, pairs, color) {
     let tk;
     if (to >= 0) { tk = me[to]; me[to]++; if (opp[23 - to] === 1) { opp[23 - to] = 0; opp[24]++; tk = 0; } }
     else tk = R.off(me) - 1 + 1;
-    s += `<path d="${arrowPath(g, fl, tl, fk, Math.max(0, Math.min(tk, 4)))}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" marker-end="url(#${mk})" opacity=".95"/>`;
+    s += `<path d="${arrowPath(g, fl, tl, fk, Math.max(0, Math.min(tk, 4)))}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" marker-end="url(#${mk})" opacity=".95"${drawIn ? ` pathLength="1" style="--d:${(i / 2) * 90}ms"` : ''}/>`;
   }
   return s;
 }

@@ -5,6 +5,7 @@
 // (on big screens the move list is a permanent column).
 const Review = (() => {
   let M = null, scope = 'all', filt = 'all', who = 'both', sel = null, rows = [], running = false, candSel = null, sheet = null;
+  let view = 'played';   // what the board shows for a move: 'before' it, the move 'played', or the 'best' (or picked) one
   const deep = new Map();
 
   function games() { return scope === 'all' ? M.games : [M.games[scope]].filter(Boolean); }
@@ -81,13 +82,31 @@ const Review = (() => {
     if (sel == null || !rows[sel] || rows[sel].sep) return '';
     const { r, g } = rows[sel];
     const st = { b: r.b, cubeOn: M.cubeOn && !g.crawford, cube: r.ctx.cube, owner: absOwner(r) };
+    let label = 'Position at the cube decision';
     if (r.k === 'move') {
       st.dice = r.dice; st.diceP = r.p;
-      const played = recPairs(r), alt = shownPairs(r);
-      st.arrows = [{ p: r.p, pairs: played, color: 'amber' }];
-      if (alt && !samePos(r, alt, played)) st.arrows.push({ p: r.p, pairs: alt, color: 'green' });
+      const v = viewFor(r);
+      if (v === 'played') { st.show = { p: r.p, pairs: recPairs(r), color: 'amber' }; label = 'Position after the move played'; }
+      else if (v === 'best') { st.show = { p: r.p, pairs: shownPairs(r), color: 'green' }; label = 'Position after the suggested move'; }
+      else label = 'Position before the move';
     }
-    return staticBoardSVG(st, { flip: Settings.flip, humanLight: Settings.humanLight, label: r.k === 'move' ? 'Position before the move' : 'Position at the cube decision' });
+    return staticBoardSVG(st, { flip: Settings.flip, humanLight: Settings.humanLight, label });
+  }
+  // what the board actually shows for this move (falls back when there's nothing different to show)
+  function viewFor(r) {
+    if (r.forcedNone) return 'before';
+    const alt = shownPairs(r);
+    if (view === 'best' && (!alt || samePos(r, alt, recPairs(r)))) return 'played';
+    return view;
+  }
+  // Start | Your move | Best: one move on the board at a time
+  function viewHTML(r) {
+    if (r.k !== 'move' || r.forcedNone) return '';
+    const alt = shownPairs(r), differs = alt && !samePos(r, alt, recPairs(r)), v = viewFor(r);
+    const mine = r.p === 0 ? 'Yours' : 'Theirs';
+    const altName = candSel ? `Move ${candSel + 1}` : 'Best';
+    const opts = [['before', 'Start'], ['played', differs || !alt ? mine : `${mine} (best)`]].concat(differs ? [['best', altName]] : []);
+    return `<div class="seg sm rvview" id="rvView" role="group" aria-label="What the board shows">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="v-${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   }
   function candsFor(r) { return deep.get(r) || (r.an ? r.an.cands : []); }
   function shownPairs(r) { const c = candsFor(r); if (!c.length) return null; return (candSel != null && c[candSel] ? c[candSel] : c[0]).m; }
@@ -100,7 +119,7 @@ const Review = (() => {
     const what = filt === 'all' ? 'decision' : BAND_LABEL[filt].toLowerCase() + (filt === 'good' ? ' move' : '');
     const nav = `<div class="rvnav">
         <button class="navbtn" id="navPrev" type="button" aria-label="Previous" ${k <= 0 ? 'disabled' : ''}>${ICON.back}<span>Prev</span></button>
-        <button class="navpos" id="navList" type="button" aria-label="Show the list of moves">${vis.length ? `<b class="num">${k >= 0 ? k + 1 : '–'}</b> of <b class="num">${vis.length}</b>` : 'None'} <span>${what}${vis.length === 1 ? '' : 's'}</span></button>
+        <button class="navpos" id="navList" type="button" aria-label="Show the list of moves">${vis.length ? `<b class="num">${k >= 0 ? k + 1 : '–'}</b> of <b class="num">${vis.length}</b> <span>${what}${vis.length === 1 ? '' : 's'}</span>` : 'Moves list'}</button>
         <button class="navbtn next" id="navNext" type="button" aria-label="Next" ${(k >= vis.length - 1 && k >= 0) || !vis.length ? 'disabled' : ''}><span>Next</span>${ICON.back}</button>
       </div>`;
     if (sel == null || !rows[sel] || rows[sel].sep) {
@@ -118,9 +137,11 @@ const Review = (() => {
     if (r.k === 'move') {
       const me = r.b[r.p], opp = r.b[1 - r.p], played = recPairs(r), cands = candsFor(r);
       const best = cands.length ? cands[0].m : null;
-      lines += `<div class="ln"><span class="k amber">Played</span><span class="num mv">${esc(r.forcedNone ? 'No legal move' : R.notation(me, opp, played))}</span></div>`;
-      if (best && !samePos(r, best, played)) lines += `<div class="ln"><span class="k green">Best</span><span class="num mv">${esc(R.notation(me, opp, best))}</span></div>`;
+      const vv = viewFor(r), on = (x) => vv === 'before' ? '' : vv === x ? ' on' : ' off';
+      lines += `<div class="ln${on('played')}"><span class="k amber">Played</span><span class="num mv">${esc(r.forcedNone ? 'No legal move' : R.notation(me, opp, played))}</span></div>`;
+      if (best && !samePos(r, best, played)) lines += `<div class="ln${candSel ? ' off' : on('best')}"><span class="k green">Best</span><span class="num mv">${esc(R.notation(me, opp, best))}</span></div>`;
       else if (best && !isForced(r)) lines += `<div class="ln"><span class="k green">Best</span><span class="muted">Same as played</span></div>`;
+      if (candSel) { const c = cands[candSel]; if (c) lines += `<div class="ln${on('best')}"><span class="k green">Move ${candSel + 1}</span><span class="num mv">${esc(R.notation(me, opp, c.m))}</span></div>`; }
     } else if (r.an) {
       const a = r.an, dbl = Math.min(a.dt, a.dp);
       const proper = r.k === 'take' ? (a.dt <= a.dp ? 'Take' : 'Pass') : dbl <= a.nd ? (a.dt > a.dp && a.dp > a.nd ? 'Too good, pass' : 'No double') : (a.dt <= a.dp ? 'Double, take' : 'Double, pass');
@@ -130,7 +151,7 @@ const Review = (() => {
     }
     return `<div class="dc-top"><span class="pd" style="${dotStyle(r.p)}"></span><span class="who">${title}</span>${r.k === 'move' ? luckWord(r.luck) : ''}<span class="grow"></span>${verdict}</div>
       <div class="dc-sub">Game ${g.no} · ${r.k === 'move' ? 'move' : 'turn'} ${n}${g.crawford ? ' · Crawford' : ''}</div>
-      <div class="dc-lines">${lines}</div>${nav}`;
+      <div class="dc-lines">${lines}</div>${viewHTML(r)}${nav}`;
   }
 
   // other candidates (or cube numbers)
@@ -155,7 +176,7 @@ const Review = (() => {
       }).join('');
       const lvl = dp ? 'Grandmaster check' : (LEVELS.find(l => l.v === (r.alv || 5)) || LEVELS[1]).name;
       return `<div class="more-h"><span>Top moves</span><span class="muted">${lvl} · ${an ? an.total : '?'} legal${dp || (r.alv || 5) >= 7 ? '' : ` · <button class="linkbtn" id="deepBtn" type="button">Check deeper</button>`}</span></div>
-        <div class="cands">${list}</div><div class="hint muted">Tap a move to draw it on the board in green.</div>`;
+        <div class="cands">${list}</div><div class="hint muted">Tap a move to see it on the board.</div>`;
     }
     const a = r.an;
     if (!a) return `<div class="loading pad"><span class="spin"></span>Analysing…</div>`;
@@ -351,7 +372,15 @@ const Review = (() => {
     if (pv) pv.onclick = () => move(-1);
     if (nx) nx.onclick = () => move(1);
     if (nl) nl.onclick = () => openSheet('list');
-    $('#review').querySelectorAll('.cand[data-c]').forEach(x => x.onclick = () => { candSel = +x.dataset.c || null; const st = $('#rvMore').scrollTop; fillDetail(); $('#rvMore').scrollTop = st; });
+    const redraw = () => { const st = $('#rvMore').scrollTop; fillDetail(); $('#rvMore').scrollTop = st; };
+    $('#review').querySelectorAll('.cand[data-c]').forEach(x => x.onclick = () => {
+      const { r } = rows[sel], c = candsFor(r)[+x.dataset.c];
+      candSel = +x.dataset.c || null;
+      view = c && samePos(r, c.m, recPairs(r)) ? 'played' : 'best';   // the played move shows as yours
+      redraw();
+    });
+    const vw = $('#rvView');
+    if (vw) vw.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; redraw(); };
     const db = $('#deepBtn');
     if (db) db.onclick = async () => {
       const { r } = rows[sel];
