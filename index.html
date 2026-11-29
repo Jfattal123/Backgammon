@@ -561,6 +561,11 @@ input.txt.code { width: 9ch; text-transform: uppercase; letter-spacing: 3px; fon
 @media (prefers-reduced-motion: reduce) { .rvboard .mini svg { animation: none; } .mvarrows path { animation: none; stroke-dashoffset: 0; } }
 .dc-lines .ln { transition: opacity .2s; }
 .dc-lines .ln.off { opacity: .45; }
+.dc-lines .legend { display: flex; gap: 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.dc-lines .legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dc-lines .legend .sw { width: 16px; height: 4px; border-radius: 2px; display: inline-block; }
+.dc-lines .legend .sw.amber { background: #f2b84b; } .dc-lines .legend .sw.green { background: #5fd39b; } .dc-lines .legend .sw.pale { background: #cfc8b8; height: 3px; }
+.rvview button.v-both[aria-pressed="true"] { background-image: linear-gradient(90deg, rgba(242,184,75,.18), rgba(95,211,155,.18)); }
 
 </style>
 </head><body>
@@ -947,6 +952,7 @@ const BOARD_DEFS = `<defs>
     <filter id="fShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#000" flood-opacity=".38"/></filter>
     <marker id="mArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f2b84b"/></marker>
     <marker id="mArrowG" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5fd39b"/></marker>
+    <marker id="mArrowW" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e9e4d8"/></marker>
   </defs>`;
 function boardBaseSVG(flip, opts = {}) {
   const g = geo(flip);
@@ -1072,13 +1078,13 @@ function cubeSVG(x, y, value, size = 46) {
 }
 
 // Arrow path between two locations (for showing moves)
-function arrowPath(g, fromLoc, toLoc, fromK, toK) {
+function arrowPath(g, fromLoc, toLoc, fromK, toK, side = 1) {
   const a = g.stackPos(fromLoc, fromK, Math.max(fromK + 1, 1));
   const b = g.stackPos(toLoc, toK, Math.max(toK + 1, 1));
   const dx = b.x - a.x, dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len, ny = dx / len;
-  const bend = Math.min(80, len * 0.22);
+  const bend = Math.min(80, len * 0.22) * side;
   const cx = (a.x + b.x) / 2 + nx * bend, cy = (a.y + b.y) / 2 + ny * bend;
   // shorten ends
   const sh = 20;
@@ -1132,6 +1138,7 @@ function staticBoardSVG0(st, o) {
   s += `<text x="${g.mx(G.RAILX)}" y="${G.H - G.FV - 118}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[0]}</text>`;
   s += `<text x="${g.mx(G.RAILX)}" y="${G.FV + 132}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[1]}</text>`;
   if (st.arrows) for (const ar of st.arrows) s += arrowsSVG(g, st.b, ar.p, ar.pairs, ar.color);
+  if (st.compare) s += compareSVG(g, st.b, st.compare.p, st.compare.played, st.compare.best);
   if (shown) {
     // rings on the checkers that moved (and on any checker sent to the bar), then the arrows
     for (const m of shown.marks) {
@@ -1142,6 +1149,41 @@ function staticBoardSVG0(st, o) {
   }
   s += `</svg>`;
   return s;
+}
+// Both moves on the starting position, easy to tell apart: the part both moves share is drawn once,
+// thin and pale; what only your move does is gold, bending one way; what only the best move does is
+// green, bending the other way. A ring marks where each move's checkers finish.
+function moveSteps(bb, p, pairs) {
+  const me = bb[p].slice(), opp = bb[1 - p].slice(), out = [];
+  for (let i = 0; i + 1 < (pairs || []).length; i += 2) {
+    const from = pairs[i], to = pairs[i + 1];
+    if (from < 0) break;
+    const fk = Math.max(0, me[from] - 1);
+    me[from]--;
+    let tk, hit = false;
+    if (to >= 0) { tk = me[to]; me[to]++; if (opp[23 - to] === 1) { opp[23 - to] = 0; opp[24]++; tk = 0; hit = true; } }
+    else tk = R.off(me) - 1 + 1;
+    out.push({ from, to, fk, tk: Math.max(0, Math.min(tk, 4)), hit });
+  }
+  return out;
+}
+function compareSVG(g, bb, p, played, best) {
+  const A = moveSteps(bb, p, played), B = moveSteps(bb, p, best);
+  const used = new Set();
+  for (const a of A) { const j = B.findIndex((b, i) => !used.has(i) && b.from === a.from && b.to === a.to); if (j >= 0) { used.add(j); a.both = true; } }
+  const onlyB = B.filter((_, i) => !used.has(i));
+  const path = (st, side) => arrowPath(g, locOf(p, st.from), locOf(p, st.to), st.fk, st.tk, side);
+  // where a move's own checkers finish: a step's end that no later step of that move starts from
+  const ends = (steps) => steps.filter((st, i) => !steps.slice(i + 1).some(x => x.from === st.to));
+  let s = '';
+  const ring = (st, col, r) => { const q = g.stackPos(locOf(p, st.to), st.tk, Math.max(st.tk + 1, 1)); return `<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="3"/>`; };
+  for (const st of ends(A.filter(x => !x.both))) s += ring(st, '#f2b84b', G.CD / 2);
+  for (const st of ends(onlyB)) s += ring(st, '#5fd39b', G.CD / 2 - 6);
+  s += '<g class="mvarrows">';
+  for (const st of A.filter(x => x.both)) s += `<path d="${path(st, 1)}" fill="none" stroke="#e9e4d8" stroke-width="3.5" stroke-linecap="round" marker-end="url(#mArrowW)" opacity=".8" pathLength="1"/>`;
+  A.filter(x => !x.both).forEach((st, i) => { s += `<path d="${path(st, 1)}" fill="none" stroke="#f2b84b" stroke-width="5" stroke-linecap="round" marker-end="url(#mArrow)" pathLength="1" style="--d:${i * 90}ms"/>`; });
+  onlyB.forEach((st, i) => { s += `<path d="${path(st, -1)}" fill="none" stroke="#5fd39b" stroke-width="5" stroke-linecap="round" marker-end="url(#mArrowG)" pathLength="1" style="--d:${(i + 1) * 90 + 120}ms"/>`; });
+  return s + '</g>';
 }
 // The board after player p plays `pairs`, plus where to draw outlines (where checkers left from) and rings
 // (where the moved checkers, and any that were hit, ended up). A checker moving twice counts once.
@@ -4562,7 +4604,7 @@ const MatExport = (() => {
 // (on big screens the move list is a permanent column).
 const Review = (() => {
   let M = null, scope = 'all', filt = 'all', who = 'both', sel = null, rows = [], running = false, candSel = null, sheet = null;
-  let view = 'played';   // what the board shows for a move: 'before' it, the move 'played', or the 'best' (or picked) one
+  let view = 'both';   // what the board shows for a move: 'both' moves, 'before' it, the move 'played', or the 'best' (or picked) one
   const deep = new Map();
 
   function games() { return scope === 'all' ? M.games : [M.games[scope]].filter(Boolean); }
@@ -4643,7 +4685,8 @@ const Review = (() => {
     if (r.k === 'move') {
       st.dice = r.dice; st.diceP = r.p;
       const v = viewFor(r);
-      if (v === 'played') { st.show = { p: r.p, pairs: recPairs(r), color: 'amber' }; label = 'Position after the move played'; }
+      if (v === 'both') { st.compare = { p: r.p, played: recPairs(r), best: shownPairs(r) }; label = 'The move played (gold) and the suggested move (green)'; }
+      else if (v === 'played') { st.show = { p: r.p, pairs: recPairs(r), color: 'amber' }; label = 'Position after the move played'; }
       else if (v === 'best') { st.show = { p: r.p, pairs: shownPairs(r), color: 'green' }; label = 'Position after the suggested move'; }
       else label = 'Position before the move';
     }
@@ -4653,7 +4696,7 @@ const Review = (() => {
   function viewFor(r) {
     if (r.forcedNone) return 'before';
     const alt = shownPairs(r);
-    if (view === 'best' && (!alt || samePos(r, alt, recPairs(r)))) return 'played';
+    if ((view === 'best' || view === 'both') && (!alt || samePos(r, alt, recPairs(r)))) return 'played';
     return view;
   }
   // Start | Your move | Best: one move on the board at a time
@@ -4662,7 +4705,8 @@ const Review = (() => {
     const alt = shownPairs(r), differs = alt && !samePos(r, alt, recPairs(r)), v = viewFor(r);
     const mine = r.p === 0 ? 'Yours' : 'Theirs';
     const altName = candSel ? `Move ${candSel + 1}` : 'Best';
-    const opts = [['before', 'Start'], ['played', differs || !alt ? mine : `${mine} (best)`]].concat(differs ? [['best', altName]] : []);
+    const opts = differs ? [['both', 'Both'], ['played', mine], ['best', altName], ['before', 'Start']]
+      : [['played', !alt ? mine : `${mine} (best)`], ['before', 'Start']];
     return `<div class="seg sm rvview" id="rvView" role="group" aria-label="What the board shows">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="v-${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   }
   function candsFor(r) { return deep.get(r) || (r.an ? r.an.cands : []); }
@@ -4694,11 +4738,15 @@ const Review = (() => {
     if (r.k === 'move') {
       const me = r.b[r.p], opp = r.b[1 - r.p], played = recPairs(r), cands = candsFor(r);
       const best = cands.length ? cands[0].m : null;
-      const vv = viewFor(r), on = (x) => vv === 'before' ? '' : vv === x ? ' on' : ' off';
+      const vv = viewFor(r), on = (x) => vv === 'before' || vv === 'both' ? '' : vv === x ? ' on' : ' off';
       lines += `<div class="ln${on('played')}"><span class="k amber">Played</span><span class="num mv">${esc(r.forcedNone ? 'No legal move' : R.notation(me, opp, played))}</span></div>`;
       if (best && !samePos(r, best, played)) lines += `<div class="ln${candSel ? ' off' : on('best')}"><span class="k green">Best</span><span class="num mv">${esc(R.notation(me, opp, best))}</span></div>`;
       else if (best && !isForced(r)) lines += `<div class="ln"><span class="k green">Best</span><span class="muted">Same as played</span></div>`;
       if (candSel) { const c = cands[candSel]; if (c) lines += `<div class="ln${on('best')}"><span class="k green">Move ${candSel + 1}</span><span class="num mv">${esc(R.notation(me, opp, c.m))}</span></div>`; }
+      if (vv === 'both') {
+        const A = moveSteps(r.b, r.p, played), B = moveSteps(r.b, r.p, shownPairs(r)), shared = A.some(a => B.some(b => b.from === a.from && b.to === a.to));
+        lines += `<div class="legend"><span><i class="sw amber"></i>yours</span><span><i class="sw green"></i>${candSel ? 'move ' + (candSel + 1) : 'best'}</span>${shared ? '<span><i class="sw pale"></i>in both</span>' : ''}</div>`;
+      }
     } else if (r.an) {
       const a = r.an, dbl = Math.min(a.dt, a.dp);
       const proper = r.k === 'take' ? (a.dt <= a.dp ? 'Take' : 'Pass') : dbl <= a.nd ? (a.dt > a.dp && a.dp > a.nd ? 'Too good, pass' : 'No double') : (a.dt <= a.dp ? 'Double, take' : 'Double, pass');
@@ -4933,7 +4981,8 @@ const Review = (() => {
     $('#review').querySelectorAll('.cand[data-c]').forEach(x => x.onclick = () => {
       const { r } = rows[sel], c = candsFor(r)[+x.dataset.c];
       candSel = +x.dataset.c || null;
-      view = c && samePos(r, c.m, recPairs(r)) ? 'played' : 'best';   // the played move shows as yours
+      if (c && samePos(r, c.m, recPairs(r))) view = 'played';   // the played move shows as yours
+      else if (view !== 'best') view = 'both';
       redraw();
     });
     const vw = $('#rvView');

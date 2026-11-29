@@ -5,7 +5,7 @@
 // (on big screens the move list is a permanent column).
 const Review = (() => {
   let M = null, scope = 'all', filt = 'all', who = 'both', sel = null, rows = [], running = false, candSel = null, sheet = null;
-  let view = 'played';   // what the board shows for a move: 'before' it, the move 'played', or the 'best' (or picked) one
+  let view = 'both';   // what the board shows for a move: 'both' moves, 'before' it, the move 'played', or the 'best' (or picked) one
   const deep = new Map();
 
   function games() { return scope === 'all' ? M.games : [M.games[scope]].filter(Boolean); }
@@ -86,7 +86,8 @@ const Review = (() => {
     if (r.k === 'move') {
       st.dice = r.dice; st.diceP = r.p;
       const v = viewFor(r);
-      if (v === 'played') { st.show = { p: r.p, pairs: recPairs(r), color: 'amber' }; label = 'Position after the move played'; }
+      if (v === 'both') { st.compare = { p: r.p, played: recPairs(r), best: shownPairs(r) }; label = 'The move played (gold) and the suggested move (green)'; }
+      else if (v === 'played') { st.show = { p: r.p, pairs: recPairs(r), color: 'amber' }; label = 'Position after the move played'; }
       else if (v === 'best') { st.show = { p: r.p, pairs: shownPairs(r), color: 'green' }; label = 'Position after the suggested move'; }
       else label = 'Position before the move';
     }
@@ -96,7 +97,7 @@ const Review = (() => {
   function viewFor(r) {
     if (r.forcedNone) return 'before';
     const alt = shownPairs(r);
-    if (view === 'best' && (!alt || samePos(r, alt, recPairs(r)))) return 'played';
+    if ((view === 'best' || view === 'both') && (!alt || samePos(r, alt, recPairs(r)))) return 'played';
     return view;
   }
   // Start | Your move | Best: one move on the board at a time
@@ -105,7 +106,8 @@ const Review = (() => {
     const alt = shownPairs(r), differs = alt && !samePos(r, alt, recPairs(r)), v = viewFor(r);
     const mine = r.p === 0 ? 'Yours' : 'Theirs';
     const altName = candSel ? `Move ${candSel + 1}` : 'Best';
-    const opts = [['before', 'Start'], ['played', differs || !alt ? mine : `${mine} (best)`]].concat(differs ? [['best', altName]] : []);
+    const opts = differs ? [['both', 'Both'], ['played', mine], ['best', altName], ['before', 'Start']]
+      : [['played', !alt ? mine : `${mine} (best)`], ['before', 'Start']];
     return `<div class="seg sm rvview" id="rvView" role="group" aria-label="What the board shows">${opts.map(([k, l]) => `<button type="button" data-v="${k}" class="v-${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   }
   function candsFor(r) { return deep.get(r) || (r.an ? r.an.cands : []); }
@@ -137,11 +139,15 @@ const Review = (() => {
     if (r.k === 'move') {
       const me = r.b[r.p], opp = r.b[1 - r.p], played = recPairs(r), cands = candsFor(r);
       const best = cands.length ? cands[0].m : null;
-      const vv = viewFor(r), on = (x) => vv === 'before' ? '' : vv === x ? ' on' : ' off';
+      const vv = viewFor(r), on = (x) => vv === 'before' || vv === 'both' ? '' : vv === x ? ' on' : ' off';
       lines += `<div class="ln${on('played')}"><span class="k amber">Played</span><span class="num mv">${esc(r.forcedNone ? 'No legal move' : R.notation(me, opp, played))}</span></div>`;
       if (best && !samePos(r, best, played)) lines += `<div class="ln${candSel ? ' off' : on('best')}"><span class="k green">Best</span><span class="num mv">${esc(R.notation(me, opp, best))}</span></div>`;
       else if (best && !isForced(r)) lines += `<div class="ln"><span class="k green">Best</span><span class="muted">Same as played</span></div>`;
       if (candSel) { const c = cands[candSel]; if (c) lines += `<div class="ln${on('best')}"><span class="k green">Move ${candSel + 1}</span><span class="num mv">${esc(R.notation(me, opp, c.m))}</span></div>`; }
+      if (vv === 'both') {
+        const A = moveSteps(r.b, r.p, played), B = moveSteps(r.b, r.p, shownPairs(r)), shared = A.some(a => B.some(b => b.from === a.from && b.to === a.to));
+        lines += `<div class="legend"><span><i class="sw amber"></i>yours</span><span><i class="sw green"></i>${candSel ? 'move ' + (candSel + 1) : 'best'}</span>${shared ? '<span><i class="sw pale"></i>in both</span>' : ''}</div>`;
+      }
     } else if (r.an) {
       const a = r.an, dbl = Math.min(a.dt, a.dp);
       const proper = r.k === 'take' ? (a.dt <= a.dp ? 'Take' : 'Pass') : dbl <= a.nd ? (a.dt > a.dp && a.dp > a.nd ? 'Too good, pass' : 'No double') : (a.dt <= a.dp ? 'Double, take' : 'Double, pass');
@@ -376,7 +382,8 @@ const Review = (() => {
     $('#review').querySelectorAll('.cand[data-c]').forEach(x => x.onclick = () => {
       const { r } = rows[sel], c = candsFor(r)[+x.dataset.c];
       candSel = +x.dataset.c || null;
-      view = c && samePos(r, c.m, recPairs(r)) ? 'played' : 'best';   // the played move shows as yours
+      if (c && samePos(r, c.m, recPairs(r))) view = 'played';   // the played move shows as yours
+      else if (view !== 'best') view = 'both';
       redraw();
     });
     const vw = $('#rvView');

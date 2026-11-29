@@ -163,6 +163,7 @@ const BOARD_DEFS = `<defs>
     <filter id="fShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.2" flood-color="#000" flood-opacity=".38"/></filter>
     <marker id="mArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f2b84b"/></marker>
     <marker id="mArrowG" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5fd39b"/></marker>
+    <marker id="mArrowW" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e9e4d8"/></marker>
   </defs>`;
 function boardBaseSVG(flip, opts = {}) {
   const g = geo(flip);
@@ -288,13 +289,13 @@ function cubeSVG(x, y, value, size = 46) {
 }
 
 // Arrow path between two locations (for showing moves)
-function arrowPath(g, fromLoc, toLoc, fromK, toK) {
+function arrowPath(g, fromLoc, toLoc, fromK, toK, side = 1) {
   const a = g.stackPos(fromLoc, fromK, Math.max(fromK + 1, 1));
   const b = g.stackPos(toLoc, toK, Math.max(toK + 1, 1));
   const dx = b.x - a.x, dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len, ny = dx / len;
-  const bend = Math.min(80, len * 0.22);
+  const bend = Math.min(80, len * 0.22) * side;
   const cx = (a.x + b.x) / 2 + nx * bend, cy = (a.y + b.y) / 2 + ny * bend;
   // shorten ends
   const sh = 20;
@@ -348,6 +349,7 @@ function staticBoardSVG0(st, o) {
   s += `<text x="${g.mx(G.RAILX)}" y="${G.H - G.FV - 118}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[0]}</text>`;
   s += `<text x="${g.mx(G.RAILX)}" y="${G.FV + 132}" text-anchor="middle" font-size="13" fill="var(--board-text)" style="font-family:var(--font-num)">${counts[1]}</text>`;
   if (st.arrows) for (const ar of st.arrows) s += arrowsSVG(g, st.b, ar.p, ar.pairs, ar.color);
+  if (st.compare) s += compareSVG(g, st.b, st.compare.p, st.compare.played, st.compare.best);
   if (shown) {
     // rings on the checkers that moved (and on any checker sent to the bar), then the arrows
     for (const m of shown.marks) {
@@ -358,6 +360,41 @@ function staticBoardSVG0(st, o) {
   }
   s += `</svg>`;
   return s;
+}
+// Both moves on the starting position, easy to tell apart: the part both moves share is drawn once,
+// thin and pale; what only your move does is gold, bending one way; what only the best move does is
+// green, bending the other way. A ring marks where each move's checkers finish.
+function moveSteps(bb, p, pairs) {
+  const me = bb[p].slice(), opp = bb[1 - p].slice(), out = [];
+  for (let i = 0; i + 1 < (pairs || []).length; i += 2) {
+    const from = pairs[i], to = pairs[i + 1];
+    if (from < 0) break;
+    const fk = Math.max(0, me[from] - 1);
+    me[from]--;
+    let tk, hit = false;
+    if (to >= 0) { tk = me[to]; me[to]++; if (opp[23 - to] === 1) { opp[23 - to] = 0; opp[24]++; tk = 0; hit = true; } }
+    else tk = R.off(me) - 1 + 1;
+    out.push({ from, to, fk, tk: Math.max(0, Math.min(tk, 4)), hit });
+  }
+  return out;
+}
+function compareSVG(g, bb, p, played, best) {
+  const A = moveSteps(bb, p, played), B = moveSteps(bb, p, best);
+  const used = new Set();
+  for (const a of A) { const j = B.findIndex((b, i) => !used.has(i) && b.from === a.from && b.to === a.to); if (j >= 0) { used.add(j); a.both = true; } }
+  const onlyB = B.filter((_, i) => !used.has(i));
+  const path = (st, side) => arrowPath(g, locOf(p, st.from), locOf(p, st.to), st.fk, st.tk, side);
+  // where a move's own checkers finish: a step's end that no later step of that move starts from
+  const ends = (steps) => steps.filter((st, i) => !steps.slice(i + 1).some(x => x.from === st.to));
+  let s = '';
+  const ring = (st, col, r) => { const q = g.stackPos(locOf(p, st.to), st.tk, Math.max(st.tk + 1, 1)); return `<circle cx="${q.x}" cy="${q.y}" r="${r}" fill="${col}" fill-opacity=".16" stroke="${col}" stroke-width="3"/>`; };
+  for (const st of ends(A.filter(x => !x.both))) s += ring(st, '#f2b84b', G.CD / 2);
+  for (const st of ends(onlyB)) s += ring(st, '#5fd39b', G.CD / 2 - 6);
+  s += '<g class="mvarrows">';
+  for (const st of A.filter(x => x.both)) s += `<path d="${path(st, 1)}" fill="none" stroke="#e9e4d8" stroke-width="3.5" stroke-linecap="round" marker-end="url(#mArrowW)" opacity=".8" pathLength="1"/>`;
+  A.filter(x => !x.both).forEach((st, i) => { s += `<path d="${path(st, 1)}" fill="none" stroke="#f2b84b" stroke-width="5" stroke-linecap="round" marker-end="url(#mArrow)" pathLength="1" style="--d:${i * 90}ms"/>`; });
+  onlyB.forEach((st, i) => { s += `<path d="${path(st, -1)}" fill="none" stroke="#5fd39b" stroke-width="5" stroke-linecap="round" marker-end="url(#mArrowG)" pathLength="1" style="--d:${(i + 1) * 90 + 120}ms"/>`; });
+  return s + '</g>';
 }
 // The board after player p plays `pairs`, plus where to draw outlines (where checkers left from) and rings
 // (where the moved checkers, and any that were hit, ended up). A checker moving twice counts once.
