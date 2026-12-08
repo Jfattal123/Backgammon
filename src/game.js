@@ -288,6 +288,7 @@ const Game = (() => {
   const game = () => M && M.games[M.games.length - 1];
 
   function ctxFor(p) {
+    if (M.mode === 'drill') return { ...M.drillCtx };
     const c = cur(), g = game();
     return {
       matchTo: M.matchTo, sMe: M.score[p], sOpp: M.score[1 - p],
@@ -306,7 +307,7 @@ const Game = (() => {
   }
 
   function save() {
-    if (!M) return;
+    if (!M || M.mode === 'drill') return;
     try {
       M.savedAt = Date.now();
       // while your friend's moves are being shown live, the saved board stays at the start of their turn
@@ -393,6 +394,7 @@ const Game = (() => {
   /* ---------- match lifecycle ---------- */
   function newMatch(opts) {
     epoch++;
+    if (drill) { const d = drill; drill = null; d.done(null); }
     M = {
       id: 'm' + Date.now().toString(36), created: Date.now(), mode: opts.mode, matchTo: opts.matchTo, cubeOn: opts.cubeOn,
       jacoby: opts.jacoby, level: opts.level, tutorLevel: opts.tutorLevel || Settings.tutorLevel, score: [0, 0], crawfordUsed: false, games: [], cur: null, over: false, winner: null,
@@ -404,7 +406,7 @@ const Game = (() => {
   function startGame() {
     epoch++;
     resetTurnState();
-    const g = { no: M.games.length + 1, startScore: M.score.slice(), crawford: false, recs: [], result: null };
+    const g = { no: M.games.length + 1, startScore: M.score.slice(), crawford: false, recs: [], result: null, t0: Date.now() };
     if (M.matchTo && M.cubeOn && !M.crawfordUsed && (M.score[0] === M.matchTo - 1 || M.score[1] === M.matchTo - 1)) { g.crawford = true; M.crawfordUsed = true; }
     M.games.push(g);
     M.cur = { b: [R.startSide(), R.startSide()], turn: -1, cube: { value: 1, owner: -1 }, dice: null, opening: true };
@@ -519,7 +521,7 @@ const Game = (() => {
     // tutor: start working out the best move now (while the dice tumble and you think),
     // so checking your move is instant once you've played it
     tutorPre = null;
-    if (M.mode === 'tutor' && turnInfo.finals.size > 1) {
+    if ((M.mode === 'tutor' || M.mode === 'drill') && turnInfo.finals.size > 1) {
       const rec = pendingRecord, lvl = aLevel();
       tutorPre = { rec, lvl, res: Play.moves(opp, me, dice[0], dice[1], rec.ctx, lvl) };
       tutorPre.res.catch(() => { });
@@ -543,6 +545,7 @@ const Game = (() => {
     const ep = epoch;
     if (!opening) { busy = true; await board.rollDice(diceView(dice), Settings.diceAnim ? DICE_MS : 0); busy = false; if (stale(ep)) return; }
     else board.drawDice(diceView(dice));
+    if (pendingRecord) pendingRecord.tStart = Date.now();   // thinking time: from when you can move to Done
     save();
     ui.update && ui.update();
     if (turnInfo.finals.size === 1 && Settings.autoForced && !resignWanted) {
@@ -751,7 +754,12 @@ const Game = (() => {
     board.drawButtons([]);
     const rec = pendingRecord;
     const subsNow = partial.map(s => ({ from: s.from, to: s.to, die: s.die, hit: s.hit }));
-    if (!rec.tutorDone) rec.subs = subsNow;   // the first attempt is what counts
+    if (!rec.tutorDone) {
+      rec.subs = subsNow;   // the first attempt is what counts
+      if (rec.tStart) rec.ms = Date.now() - rec.tStart;
+    } else if (rec.retried && !rec.subs2) rec.subs2 = subsNow;   // tutor: what you played when you reassessed
+    delete rec.tStart;
+    if (M.mode === 'drill') return drillCommit(rec, ep);
     rec.forced = forced || (turnInfo && turnInfo.finals.size <= 1);
     if (M.mode === 'tutor' && !rec.forced && !rec.forcedNone && !rec.tutorDone) {
       phase = 'tutor';
@@ -770,6 +778,7 @@ const Game = (() => {
       if (stale(ep)) return;
       rec.tutorDone = true;
       if (rec.an && tutorFlag(rec.an.loss)) {
+        rec.tutorStop = true;
         const choice = await ui.tutorMove(rec);
         board.drawArrows('');
         if (stale(ep)) return;
@@ -1364,6 +1373,7 @@ const Game = (() => {
     }
     if (how === 'pass') how = 'double passed';
     g.result = { winner, points, how, cube: c.cube.value };
+    g.t1 = Date.now();
     M.score[winner] += points;
     if (M.matchTo && M.score[winner] >= M.matchTo) { M.over = true; M.winner = winner; }
     if (!M.matchTo) { M.over = true; M.winner = winner; }
@@ -1534,6 +1544,65 @@ const Game = (() => {
   }
 
   /* ---------- stats ---------- */
+  /* ---------- practice: one of your past positions, played on the real board, graded by the engine ---------- */
+  let drill = null;   // { saved: the match to go back to, done: resolve(result) }
+  function startDrill(pz) {
+    if (M && M.opp === 'friend' && !M.over && !(drill)) { ui.toast && ui.toast('Finish your game with your friend first'); return null; }
+    epoch++;
+    resetTurnState();
+    const saved = drill ? drill.saved : M;
+    const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25));
+    const ctx = History.ctxX(pz.c);
+    M = { id: 'drill', mode: 'drill', drillCtx: ctx, drillInfo: pz.info || '', matchTo: ctx.matchTo, cubeOn: false, level: Math.max(5, pz.lv || aLevel()),
+      score: [ctx.sMe, ctx.sOpp], games: [{ no: 1, recs: [], startScore: [ctx.sMe, ctx.sOpp], result: null }], over: false, opp: 'bot', oppName: '',
+      cur: { b: [me, opp], turn: 0, cube: { value: ctx.cube, owner: ctx.owner === -1 ? -1 : ctx.owner === 1 ? 0 : 1 }, dice: null, opening: false } };
+    return new Promise((done) => {
+      drill = { saved, done, pz };
+      render(true);
+      ui.update && ui.update();
+      humanRolled(pz.d.slice(), false);
+    });
+  }
+  async function drillCommit(rec, ep) {
+    phase = 'tutor';
+    rec.luck = 0;   // not needed here
+    const pre = tutorPre && tutorPre.rec === rec ? tutorPre : null;
+    tutorPre = null;
+    const t = setTimeout(() => { if (!stale(ep)) board.drawStatus(0, 'Checking your move'); }, 150);
+    let res = null;
+    if (pre) { try { res = await judgePlayed(rec, rec.subs, await pre.res, pre.lvl); } catch (e) { res = null; } }
+    if (stale(ep)) { clearTimeout(t); return; }
+    await analyseMove(rec, res, true);
+    clearTimeout(t);
+    board.drawStatus(0, '');
+    if (stale(ep) || !drill) return;
+    rec.tutorDone = true;
+    const an = rec.an;
+    if (!an || !an.cands || !an.cands.length) { drill.done({ error: true }); return; }
+    const best = History._.bestOf(an.cands);
+    drill.done({ rec, loss: an.loss, best: best.m, played: R.toGnubg(rec.subs).slice(0, rec.subs.length * 2), total: an.total });
+  }
+  // show your move (amber) and the best (green) from the start position
+  async function drillShowBest(r) {
+    if (!drill) return;
+    if (partial.length) await undoAll();
+    const b = cur().b;
+    board.drawArrows(board.arrowsFor(b, 0, r.played, 'amber') + board.arrowsFor(b, 0, r.best, 'green'));
+  }
+  function endDrill() {
+    if (!drill) return;
+    const saved = drill.saved, done = drill.done;
+    drill = null;
+    done(null);   // a practice run waiting on this position stops
+    epoch++;
+    resetTurnState();
+    board.drawArrows('');
+    if (saved && !saved.over) return resume(saved);
+    M = saved || null;
+    if (M) { render(true); ui.update && ui.update(); }
+    ui.showSetup && ui.showSetup();
+  }
+
   function stats(games, p) {
     let cl = 0, cn = 0, ul = 0, un = 0, luck = 0, luckN = 0, luckPts = 0, luckMwc = 0;
     const cnt = { doubtful: 0, error: 0, blunder: 0 }, ccnt = { doubtful: 0, error: 0, blunder: 0 };
@@ -1562,6 +1631,7 @@ const Game = (() => {
 
   return {
     attach(b, hooks) { board = b; Object.assign(ui, hooks); },
+    startDrill, drillShowBest, endDrill, get inDrill() { return !!drill; },
     newMatch, resume, nextGame, leaveFriend, humanResign, holdForResign, stats, ensureAnalysis, band, requestRematch, declineRematch, resignPoints,
     get canResignNow() { return canOfferResign(); },
     get rematchAsked() { return !!(rm && rm.M === M && rm.theirs); },

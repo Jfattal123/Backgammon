@@ -567,6 +567,82 @@ input.txt.code { width: 9ch; text-transform: uppercase; letter-spacing: 3px; fon
 .dc-lines .legend .sw.amber { background: #f2b84b; } .dc-lines .legend .sw.green { background: #5fd39b; } .dc-lines .legend .sw.pale { background: #cfc8b8; height: 3px; }
 .rvview button.v-both[aria-pressed="true"] { background-image: linear-gradient(90deg, rgba(242,184,75,.18), rgba(95,211,155,.18)); }
 
+/* ===================== STATS ===================== */
+.sx { position: fixed; inset: 0; z-index: 15; background: var(--bg); display: flex; flex-direction: column; animation: revIn .26s var(--out); overflow: hidden; }
+.sx .muted { color: var(--muted); } .sx .small { font-size: 13px; line-height: 1.45; }
+.sx .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.sxh { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; background: var(--surface); border-bottom: 1px solid var(--line);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px)); }
+.sxh h1 { font-family: var(--font-display); font-weight: 400; font-size: 22px; margin: 0; }
+.sxh .spacer { flex: 1; }
+.btnx.sm { padding: 7px 12px; min-height: 36px; font-size: 13.5px; }
+.pill { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: var(--accent-ink, #111); font-size: 12px; line-height: 18px; text-align: center; }
+.sxf { flex: 0 0 auto; display: flex; gap: 8px; overflow-x: auto; padding: 10px max(12px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.sxf::-webkit-scrollbar { display: none; }
+.sxf select.sel { flex: 0 0 auto; min-height: 38px; padding-block: 7px; font-size: 13.5px; background-color: var(--surface); }
+.sxb { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  display: grid; gap: 14px; align-content: start; max-width: 980px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.sxc { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.sxc h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; margin: 0 0 6px; }
+.sxc p { margin: 6px 0; line-height: 1.45; }
+.sxc .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.tile { background: var(--bg); border-radius: 12px; padding: 12px; }
+.tile .v { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.tile .l { font-weight: 600; margin-top: 2px; }
+.tile .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.chart { width: 100%; height: auto; max-height: 260px; display: block; margin-top: 8px; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .ax { fill: var(--muted); font: 11px var(--font-num); }
+.chart .dot { fill: color-mix(in srgb, var(--muted) 55%, transparent); }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.chart rect.won, .key.won { fill: var(--good); background: var(--good); }
+.chart rect.lost, .key.lost { fill: var(--blunder); background: var(--blunder); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 2px 0 6px; }
+.leaks { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 10px; }
+.leak { background: var(--bg); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.leak .lt { display: flex; align-items: center; gap: 8px; }
+.leak .rank { width: 22px; height: 22px; border-radius: 50%; background: var(--fg); color: var(--bg); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: 0 0 auto; }
+.leak .big, .sp .big { font-size: 30px; font-weight: 700; line-height: 1.1; margin-top: 4px; }
+.kv3, .kv4 { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; font-size: 13.5px; margin-top: 6px; }
+.kv4 { max-width: 460px; }
+.trend { font-size: 12.5px; font-weight: 600; margin-top: 4px; }
+.trend.up { color: var(--good); } .trend.down { color: var(--error); }
+.tbl { display: grid; margin-top: 8px; font-size: 13.5px; }
+.tbl .th, .tbl .tr { display: grid; grid-template-columns: minmax(0, 1.6fr) .7fr .6fr .9fr 1.4fr; gap: 8px; align-items: center; padding: 8px 4px; border-top: 1px solid var(--line); }
+.tbl.t3 .th, .tbl.t3 .tr { grid-template-columns: minmax(0, 2fr) 1fr 1fr; }
+.tbl.t4 .th, .tbl.t4 .tr { grid-template-columns: minmax(0, 1.4fr) 1fr 1fr 1fr; }
+.tbl .th { color: var(--muted); font-size: 12px; font-weight: 600; border-top: 0; }
+.tbl .tr span:first-child i { display: block; font-style: normal; color: var(--muted); font-size: 12px; }
+.tbl [role=button], .chs [role=button], .split [role=button] { cursor: pointer; border-radius: 8px; }
+.tbl [role=button]:hover, .chs [role=button]:hover, .split [role=button]:hover { background: var(--bg); }
+.tbl .bar { display: flex; align-items: center; gap: 8px; }
+.tbl .bar i { display: block; height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; flex: 0 1 auto; max-width: 70%; }
+.chs { display: grid; gap: 12px; margin-top: 10px; }
+.ch > b { display: block; margin-bottom: 2px; }
+.cr { display: flex; justify-content: space-between; gap: 10px; padding: 4px 6px; font-size: 13.5px; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.sp { background: var(--bg); border-radius: 12px; padding: 12px; font-size: 13.5px; }
+@media (max-width: 560px) {
+  .tbl .th, .tbl .tr { grid-template-columns: minmax(0, 1.5fr) .7fr .6fr .9fr; }
+  .tbl .th span:last-child, .tbl .tr > span.bar { grid-column: 1 / -1; }
+  .tbl .th span:last-child { display: none; }
+  .tbl .tr > span.bar { padding-top: 2px; }
+}
+/* examples */
+.card.wide { width: min(760px, 100%); max-height: 90dvh; overflow-y: auto; }
+.exs { display: grid; gap: 12px; }
+.ex { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.ex .mini svg { width: 100%; height: auto; display: block; }
+.exi { display: grid; gap: 5px; font-size: 13.5px; }
+.exh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ex .ln { display: flex; gap: 8px; align-items: baseline; }
+.ex .k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; min-width: 38px; }
+.ex .k.amber { color: #d48a12; } .ex .k.green { color: var(--good); }
+.ex .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.ex .muted { color: var(--muted); } .ex .small { font-size: 12.5px; }
+@media (max-width: 560px) { .ex { grid-template-columns: 1fr; } }
+
 </style>
 </head><body>
 <div id="app">
@@ -2483,6 +2559,7 @@ const Game = (() => {
   const game = () => M && M.games[M.games.length - 1];
 
   function ctxFor(p) {
+    if (M.mode === 'drill') return { ...M.drillCtx };
     const c = cur(), g = game();
     return {
       matchTo: M.matchTo, sMe: M.score[p], sOpp: M.score[1 - p],
@@ -2501,7 +2578,7 @@ const Game = (() => {
   }
 
   function save() {
-    if (!M) return;
+    if (!M || M.mode === 'drill') return;
     try {
       M.savedAt = Date.now();
       // while your friend's moves are being shown live, the saved board stays at the start of their turn
@@ -2588,6 +2665,7 @@ const Game = (() => {
   /* ---------- match lifecycle ---------- */
   function newMatch(opts) {
     epoch++;
+    if (drill) { const d = drill; drill = null; d.done(null); }
     M = {
       id: 'm' + Date.now().toString(36), created: Date.now(), mode: opts.mode, matchTo: opts.matchTo, cubeOn: opts.cubeOn,
       jacoby: opts.jacoby, level: opts.level, tutorLevel: opts.tutorLevel || Settings.tutorLevel, score: [0, 0], crawfordUsed: false, games: [], cur: null, over: false, winner: null,
@@ -2599,7 +2677,7 @@ const Game = (() => {
   function startGame() {
     epoch++;
     resetTurnState();
-    const g = { no: M.games.length + 1, startScore: M.score.slice(), crawford: false, recs: [], result: null };
+    const g = { no: M.games.length + 1, startScore: M.score.slice(), crawford: false, recs: [], result: null, t0: Date.now() };
     if (M.matchTo && M.cubeOn && !M.crawfordUsed && (M.score[0] === M.matchTo - 1 || M.score[1] === M.matchTo - 1)) { g.crawford = true; M.crawfordUsed = true; }
     M.games.push(g);
     M.cur = { b: [R.startSide(), R.startSide()], turn: -1, cube: { value: 1, owner: -1 }, dice: null, opening: true };
@@ -2714,7 +2792,7 @@ const Game = (() => {
     // tutor: start working out the best move now (while the dice tumble and you think),
     // so checking your move is instant once you've played it
     tutorPre = null;
-    if (M.mode === 'tutor' && turnInfo.finals.size > 1) {
+    if ((M.mode === 'tutor' || M.mode === 'drill') && turnInfo.finals.size > 1) {
       const rec = pendingRecord, lvl = aLevel();
       tutorPre = { rec, lvl, res: Play.moves(opp, me, dice[0], dice[1], rec.ctx, lvl) };
       tutorPre.res.catch(() => { });
@@ -2738,6 +2816,7 @@ const Game = (() => {
     const ep = epoch;
     if (!opening) { busy = true; await board.rollDice(diceView(dice), Settings.diceAnim ? DICE_MS : 0); busy = false; if (stale(ep)) return; }
     else board.drawDice(diceView(dice));
+    if (pendingRecord) pendingRecord.tStart = Date.now();   // thinking time: from when you can move to Done
     save();
     ui.update && ui.update();
     if (turnInfo.finals.size === 1 && Settings.autoForced && !resignWanted) {
@@ -2946,7 +3025,12 @@ const Game = (() => {
     board.drawButtons([]);
     const rec = pendingRecord;
     const subsNow = partial.map(s => ({ from: s.from, to: s.to, die: s.die, hit: s.hit }));
-    if (!rec.tutorDone) rec.subs = subsNow;   // the first attempt is what counts
+    if (!rec.tutorDone) {
+      rec.subs = subsNow;   // the first attempt is what counts
+      if (rec.tStart) rec.ms = Date.now() - rec.tStart;
+    } else if (rec.retried && !rec.subs2) rec.subs2 = subsNow;   // tutor: what you played when you reassessed
+    delete rec.tStart;
+    if (M.mode === 'drill') return drillCommit(rec, ep);
     rec.forced = forced || (turnInfo && turnInfo.finals.size <= 1);
     if (M.mode === 'tutor' && !rec.forced && !rec.forcedNone && !rec.tutorDone) {
       phase = 'tutor';
@@ -2965,6 +3049,7 @@ const Game = (() => {
       if (stale(ep)) return;
       rec.tutorDone = true;
       if (rec.an && tutorFlag(rec.an.loss)) {
+        rec.tutorStop = true;
         const choice = await ui.tutorMove(rec);
         board.drawArrows('');
         if (stale(ep)) return;
@@ -3559,6 +3644,7 @@ const Game = (() => {
     }
     if (how === 'pass') how = 'double passed';
     g.result = { winner, points, how, cube: c.cube.value };
+    g.t1 = Date.now();
     M.score[winner] += points;
     if (M.matchTo && M.score[winner] >= M.matchTo) { M.over = true; M.winner = winner; }
     if (!M.matchTo) { M.over = true; M.winner = winner; }
@@ -3729,6 +3815,65 @@ const Game = (() => {
   }
 
   /* ---------- stats ---------- */
+  /* ---------- practice: one of your past positions, played on the real board, graded by the engine ---------- */
+  let drill = null;   // { saved: the match to go back to, done: resolve(result) }
+  function startDrill(pz) {
+    if (M && M.opp === 'friend' && !M.over && !(drill)) { ui.toast && ui.toast('Finish your game with your friend first'); return null; }
+    epoch++;
+    resetTurnState();
+    const saved = drill ? drill.saved : M;
+    const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25));
+    const ctx = History.ctxX(pz.c);
+    M = { id: 'drill', mode: 'drill', drillCtx: ctx, drillInfo: pz.info || '', matchTo: ctx.matchTo, cubeOn: false, level: Math.max(5, pz.lv || aLevel()),
+      score: [ctx.sMe, ctx.sOpp], games: [{ no: 1, recs: [], startScore: [ctx.sMe, ctx.sOpp], result: null }], over: false, opp: 'bot', oppName: '',
+      cur: { b: [me, opp], turn: 0, cube: { value: ctx.cube, owner: ctx.owner === -1 ? -1 : ctx.owner === 1 ? 0 : 1 }, dice: null, opening: false } };
+    return new Promise((done) => {
+      drill = { saved, done, pz };
+      render(true);
+      ui.update && ui.update();
+      humanRolled(pz.d.slice(), false);
+    });
+  }
+  async function drillCommit(rec, ep) {
+    phase = 'tutor';
+    rec.luck = 0;   // not needed here
+    const pre = tutorPre && tutorPre.rec === rec ? tutorPre : null;
+    tutorPre = null;
+    const t = setTimeout(() => { if (!stale(ep)) board.drawStatus(0, 'Checking your move'); }, 150);
+    let res = null;
+    if (pre) { try { res = await judgePlayed(rec, rec.subs, await pre.res, pre.lvl); } catch (e) { res = null; } }
+    if (stale(ep)) { clearTimeout(t); return; }
+    await analyseMove(rec, res, true);
+    clearTimeout(t);
+    board.drawStatus(0, '');
+    if (stale(ep) || !drill) return;
+    rec.tutorDone = true;
+    const an = rec.an;
+    if (!an || !an.cands || !an.cands.length) { drill.done({ error: true }); return; }
+    const best = History._.bestOf(an.cands);
+    drill.done({ rec, loss: an.loss, best: best.m, played: R.toGnubg(rec.subs).slice(0, rec.subs.length * 2), total: an.total });
+  }
+  // show your move (amber) and the best (green) from the start position
+  async function drillShowBest(r) {
+    if (!drill) return;
+    if (partial.length) await undoAll();
+    const b = cur().b;
+    board.drawArrows(board.arrowsFor(b, 0, r.played, 'amber') + board.arrowsFor(b, 0, r.best, 'green'));
+  }
+  function endDrill() {
+    if (!drill) return;
+    const saved = drill.saved, done = drill.done;
+    drill = null;
+    done(null);   // a practice run waiting on this position stops
+    epoch++;
+    resetTurnState();
+    board.drawArrows('');
+    if (saved && !saved.over) return resume(saved);
+    M = saved || null;
+    if (M) { render(true); ui.update && ui.update(); }
+    ui.showSetup && ui.showSetup();
+  }
+
   function stats(games, p) {
     let cl = 0, cn = 0, ul = 0, un = 0, luck = 0, luckN = 0, luckPts = 0, luckMwc = 0;
     const cnt = { doubtful: 0, error: 0, blunder: 0 }, ccnt = { doubtful: 0, error: 0, blunder: 0 };
@@ -3757,6 +3902,7 @@ const Game = (() => {
 
   return {
     attach(b, hooks) { board = b; Object.assign(ui, hooks); },
+    startDrill, drillShowBest, endDrill, get inDrill() { return !!drill; },
     newMatch, resume, nextGame, leaveFriend, humanResign, holdForResign, stats, ensureAnalysis, band, requestRematch, declineRematch, resignPoints,
     get canResignNow() { return canOfferResign(); },
     get rematchAsked() { return !!(rm && rm.M === M && rm.theirs); },
@@ -3937,6 +4083,7 @@ const UI = (() => {
       side.classList.toggle('turn', turn === p);
       if (el.textContent !== v) { const first = el.textContent === ''; el.textContent = v; if (!first) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }
     }
+    if (M.mode === 'drill') { mi.textContent = M.drillInfo || 'Practice'; return; }
     const bits = [];
     bits.push(M.matchTo ? `${M.matchTo}-point match` : 'Single game');
     bits.push(`Game ${g ? g.no : 1}`);
@@ -3953,7 +4100,7 @@ const UI = (() => {
     closeCard(true);
     const s = document.createElement('div');
     s.className = 'scrim' + (swap ? ' swap' : ''); s.id = 'scrim';
-    s.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`;
+    s.innerHTML = `<div class="card${opts.wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
     if (opts.dismiss !== false) s.addEventListener('pointerdown', (e) => { if (e.target === s) closeCard(); });
     document.body.appendChild(s);
     const f = s.querySelector('[autofocus]') || s.querySelector('button');
@@ -4157,11 +4304,12 @@ const UI = (() => {
     menuAnchor = anchor;
     const m = document.createElement('div');
     m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu');
-    const live = Game.M && !Game.M.over && Game.phase !== 'over';
-    m.innerHTML = `<button role="menuitem" data-a="new">${ICON.plus}New match</button>
+    const live = Game.M && !Game.M.over && Game.phase !== 'over' && !Game.inDrill;
+    m.innerHTML = `${Game.inDrill ? `<button role="menuitem" data-a="enddrill">${ICON.close}Stop practising</button>` : ''}<button role="menuitem" data-a="new">${ICON.plus}New match</button>
       ${Game.M && Game.M.over ? `<button role="menuitem" data-a="rematch">${ICON.plus}Rematch${Game.rematchAsked ? ' <span class="chip plain">asked</span>' : ''}</button>` : ''}
       ${live ? `<button role="menuitem" data-a="resign">${ICON.flag}Resign…</button>` : ''}
       <div class="sep"></div>
+      <button role="menuitem" data-a="stats">${ICON.chart}Your stats</button>
       <button role="menuitem" data-a="settings">${ICON.gear}Settings</button>`;
     document.body.appendChild(m);
     placeMenu();
@@ -4173,6 +4321,8 @@ const UI = (() => {
       if (b.dataset.a === 'rematch') { if (!$('#review').hidden) Review.close(); rematch(); }
       if (b.dataset.a === 'resign') showResign();
       if (b.dataset.a === 'settings') showSettings();
+      if (b.dataset.a === 'stats') Stats.open();
+      if (b.dataset.a === 'enddrill') Stats.stopPractice();
     });
     setTimeout(() => document.addEventListener('pointerdown', outside), 0);
   }
@@ -4394,6 +4544,7 @@ const UI = (() => {
     if (matchOver && Game.rematchAsked) rematchUI('asked');
     // finish pending analyses for this game
     for (const r of g.recs) await Game.ensureAnalysis(r);
+    History.record(M).catch(() => { });   // into the permanent log, once every decision is analysed
     if (!M.over) Store.set('current', M);
     if (M.over) { const hist = Store.get('history', []); const i = hist.findIndex(h => h.id === M.id); const copy = clone(M); copy.cur = null; if (i >= 0) hist[i] = copy; Store.set('history', hist); }
     const el = $('#goStats'); if (!el) return;
@@ -4475,7 +4626,7 @@ const UI = (() => {
     $('#btnReview').innerHTML = ICON.chart + '<span class="lt">Review</span>';
     $('.brand').insertAdjacentHTML('afterbegin', ICON.logo);
     $('#btnMenu').onclick = (e) => showMenu(e.currentTarget);
-    $('#btnReview').onclick = () => { if (Game.M && Game.M.opp === 'friend' && !Game.M.over && Game.phase !== 'over' && !Game.M.friendLeft) { toast('Analysis opens when the game ends'); return; } if (Game.M) Review.open(Game.M, Game.M.games.length > 1 ? 'all' : 0); else { const h = Store.get('history', [])[0]; if (h) Review.open(h); else toast('Play a game first'); } };
+    $('#btnReview').onclick = () => { if (Game.inDrill) { Stats.open(); return; } if (Game.M && Game.M.opp === 'friend' && !Game.M.over && Game.phase !== 'over' && !Game.M.friendLeft) { toast('Analysis opens when the game ends'); return; } if (Game.M) Review.open(Game.M, Game.M.games.length > 1 ? 'all' : 0); else { const h = Store.get('history', [])[0]; if (h) Review.open(h); else toast('Play a game first'); } };
     board = createBoard($('#board'), {
       canPick: (f) => Game.canPick(f),
       queueTap: (f) => Game.queueTap(f),
@@ -4491,12 +4642,14 @@ const UI = (() => {
       sound: (k, p) => Sound.play(k, p)
     });
     Sound.on = Settings.sound;
-    Game.attach(board, { update, toast, tutorMove, tutorCube, botResigns, gameOver, rematch: rematchUI, clearTransient: () => { hideBanner(); closeMenu(); }, friendLeft });
+    Game.attach(board, { update, toast, showSetup, tutorMove, tutorCube, botResigns, gameOver, rematch: rematchUI, clearTransient: () => { hideBanner(); closeMenu(); }, friendLeft });
     document.addEventListener('keydown', (e) => {
-      if ($('#scrim') || !$('#review').hidden || $('#menu')) { if (e.key === 'Escape') { closeMenu(); if (!$('#review').hidden) Review.back(); } return; }
+      if ($('#scrim') || !$('#review').hidden || $('#menu') || Stats.isOpen()) { if (e.key === 'Escape') { closeMenu(); if (!$('#review').hidden) Review.back(); else if (!$('#scrim') && Stats.isOpen()) Stats.close(); } return; }
       if (!$('#tutor').hidden) return;
       Game.key(e);
     });
+    // fill the permanent history from saved matches once the app is idle (no engine calls; analysed games only)
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => History.backfill().catch(() => { })), 2500);
     // initial board behind the setup card
     idleBoard();
     update();
@@ -4575,7 +4728,7 @@ const UI = (() => {
     const g = M.games[M.games.length - 1];
     if (g && g.result) gameOver(g, M, true);
   }
-  return { init, toast, update, showSetup, closeCard, renderBar, placeMenu, afterReview };
+  return { init, toast, update, showSetup, closeCard, renderBar, placeMenu, afterReview, banner, hideBanner, openCard, chipFor, relayout: () => relayout() };
 })();
 
 /* ===================== MATCH EXPORT ===================== */
@@ -5116,6 +5269,711 @@ const Review = (() => {
   function back() { if (sheet) openSheet(null); else close(); }
   function close() { $('#review').hidden = true; $('#review').innerHTML = ''; if (UI.afterReview) UI.afterReview(M); }
   return { open, close, back };
+})();
+
+/* ===================== HISTORY ===================== */
+// A compact, permanent log of every finished game: a summary per game plus one record per decision you
+// made with a real choice. Everything recorded is a fact: either counted from the board with the rules
+// (shots, points made, hits, game phase...) or taken from the engine's own analysis (equity lost, win
+// and gammon chances). Nothing is inferred. Kept in IndexedDB so it can hold thousands of games.
+const History = (() => {
+  const VER = 1;
+  /* ---------- facts from the rules (always from the mover's own side: 0 = ace point, 24 = bar) ---------- */
+  const enc = (a) => a.map(x => x.toString(36)).join('');
+  const dec = (s) => s.split('').map(c => parseInt(c, 36));
+  const trim = (pairs) => { const out = []; for (let i = 0; i + 1 < (pairs || []).length; i += 2) { if (pairs[i] < 0) break; out.push(pairs[i], pairs[i + 1]); } return out; };
+  // contact: some checker of yours still has to pass some checker of theirs
+  function contact(me, opp) {
+    let back = -1; for (let i = 24; i >= 0; i--) if (me[i]) { back = i; break; }
+    let front = 99;                      // their furthest-back checker, counted in your numbering
+    if (opp[24]) front = -1; else for (let j = 23; j >= 0; j--) if (opp[j]) { front = 23 - j; break; }
+    return back > front;
+  }
+  const allHome = (me) => { for (let i = 6; i <= 24; i++) if (me[i]) return false; return true; };
+  const hasAnchor = (me) => { for (let i = 18; i <= 23; i++) if (me[i] >= 2) return true; return false; };
+  const blots = (me) => { let n = 0; for (let i = 0; i < 24; i++) if (me[i] === 1) n++; return n; };
+  // How many of their 36 rolls can hit a checker of yours (every legal way of playing each roll is checked)
+  function shots(me, opp) {
+    if (!blots(me) || !contact(me, opp)) return 0;
+    let n = 0;
+    for (let a = 1; a <= 6; a++) for (let b = a; b <= 6; b++) {
+      const ti = R.turnInfo(opp, me, a, b);
+      let hit = false;
+      for (const seq of ti.finals.values()) if (seq.some(s => s.hit)) { hit = true; break; }
+      if (hit) n += a === b ? 1 : 2;
+    }
+    return n;
+  }
+  // What a move does: features compared between your move and the best one
+  function features(me, opp, pairs) {
+    const sim = R.simulatePairs(me, opp, trim(pairs));
+    const after = sim.me, f = [];
+    const hits = sim.subs.filter(s => s.hit).length;
+    if (hits) f.push('hit');
+    if (hits >= 2) f.push('hit2');
+    for (let i = 0; i < 24; i++) {
+      if (me[i] < 2 && after[i] >= 2) {
+        if (i === 4) f.push('mk5');
+        if (i === 6) f.push('mk7');
+        if (i <= 5) f.push('mkH');
+        if (i >= 18) f.push('mkA');
+      }
+      if (me[i] >= 2 && after[i] < 2) f.push('brk');
+    }
+    if (sim.subs.some(s => s.from >= 18 && s.from <= 23)) f.push('back');
+    return { f: [...new Set(f)], blots: blots(after), shots: shots(after, sim.opp) };
+  }
+  function scoreTags(ctx) {
+    if (!ctx || !ctx.matchTo) return ['money'];
+    const a = ctx.matchTo - ctx.sMe, b = ctx.matchTo - ctx.sOpp, t = ['match'];
+    if (ctx.crawford) t.push('crawford');
+    else if (a === 1 && b === 1) t.push('dmp');
+    else if (a === 1 || b === 1) t.push('postc');
+    if ((a === 2 || b === 2) && !(a === 1 && b === 1)) t.push('2away');
+    return t;
+  }
+  // The situation before a checker play. ph (exactly one): open | mid | boc | race | bo
+  function situation(me, opp, dice, ctx, moveNo) {
+    const ct = contact(me, opp), hm = allHome(me);
+    const ph = moveNo <= 2 && ct ? 'open' : !ct ? (hm ? 'bo' : 'race') : (hm ? 'boc' : 'mid');
+    const t = [];
+    if (ct && !hm && hasAnchor(me)) t.push('anchor');
+    if (me[24]) t.push('bar');
+    if (dice[0] === dice[1]) t.push('dbl');
+    const pm = R.pips(me), po = R.pips(opp);
+    if (pm < po) t.push('ahead'); else if (pm > po) t.push('behind');
+    return { ph, t: t.concat(scoreTags(ctx)), ct, pips: [pm, po] };
+  }
+  // the move gnubg ranks best: the highest equity among those searched to the full depth
+  function bestOf(cands) {
+    let b = cands[0];
+    for (const m of cands) if (m.ply > b.ply || (m.ply === b.ply && m.eq > b.eq)) b = m;
+    return b;
+  }
+  const ctxC = (c) => ({ mt: c.matchTo || 0, s: [c.sMe || 0, c.sOpp || 0], cv: c.cube || 1, ow: c.owner, cr: c.crawford ? 1 : 0, cf: c.cubeful ? 1 : 0, j: c.jacoby ? 1 : 0 });
+  const ctxX = (c) => ({ matchTo: c.mt, sMe: c.s[0], sOpp: c.s[1], cube: c.cv, owner: c.ow, crawford: !!c.cr, cubeful: !!c.cf, jacoby: !!c.j });
+  const r5 = (x) => Math.round(x * 1e5) / 1e5, r4 = (x) => Math.round(x * 1e4) / 1e4;
+  // One checker play with a real choice -> a record of facts
+  function moveFacts(rec, moveNo) {
+    const p = rec.p, me = rec.b[p], opp = rec.b[1 - p], an = rec.an;
+    const played = an.cands.find(c => c.i === an.played) || an.cands[0];
+    const best = bestOf(an.cands);
+    const sit = situation(me, opp, rec.dice, rec.ctx, moveNo);
+    const d = { k: 'm', n: moveNo, d: rec.dice.slice(), b: enc(me) + enc(opp), c: ctxC(rec.ctx), lv: rec.alv || null,
+      ph: sit.ph, t: sit.t, l: r5(an.loss), pl: trim(played.m), be: trim(best.m), nC: an.total };
+    if (played.pr && best.pr) { d.pp = played.pr.map(r4); d.pb = best.pr.map(r4); }
+    const same = samePos(me, opp, d.pl, d.be);
+    const fp = features(me, opp, d.pl), fb = same ? fp : features(me, opp, d.be);
+    d.fp = fp.f; d.fb = fb.f; d.sh = [fp.shots, fb.shots]; d.bl = [fp.blots, fb.blots];
+    if (rec.ms != null && rec.ms > 0 && rec.ms < 600000) d.ms = Math.round(rec.ms);
+    if (rec.tutorStop) d.tu = { stop: 1, re: rec.retried ? 1 : 0, found: rec.retried && rec.subs2 ? (samePos(me, opp, R.toGnubg(rec.subs2), d.be) ? 1 : 0) : null, shown: rec.playedBest ? 1 : 0 };
+    return d;
+  }
+  function samePos(me, opp, a, b) {
+    const x = R.simulatePairs(me, opp, trim(a)), y = R.simulatePairs(me, opp, trim(b));
+    return R.key(x.me, x.opp) === R.key(y.me, y.opp);
+  }
+  // One cube decision (doubling, or taking) -> facts. Equities are the engine's, from the doubler's side.
+  function cubeFacts(rec) {
+    const a = rec.an, role = rec.k === 'cube' ? 'd' : 't';
+    const dblRight = Math.min(a.dt, a.dp) > a.nd, takeRight = a.dt <= a.dp;
+    const loss = rec.loss || 0;
+    let kind = null;
+    if (loss > 0.0005) {
+      if (role === 'd') kind = rec.action === 'nodouble' ? (takeRight ? 'missT' : 'missP') : (takeRight ? 'early' : 'toogood');
+      else kind = rec.action === 'take' ? 'wtake' : 'wpass';
+    }
+    const p = rec.p, me = rec.b[p], opp = rec.b[1 - p];
+    return { k: 'c', r: role, a: rec.action, l: r5(loss), kind, cv: rec.ctx.cube || 1, t: scoreTags(rec.ctx),
+      b: enc(me) + enc(opp), c: ctxC(rec.ctx), eq: [r5(a.nd), r5(a.dt), r5(a.dp)], right: dblRight ? (takeRight ? 'dt' : 'dp') : 'nd',
+      ph: situation(me, opp, [0, 1], rec.ctx, 99).ph };
+  }
+  // A finished, fully analysed game -> its log entry (null if not ready yet)
+  function summarise(M, gi, stats) {
+    const g = M.games[gi];
+    if (!g || !g.result) return null;
+    const s0 = stats([g], 0), s1 = stats([g], 1);
+    if (s0.pending || s1.pending) return null;
+    const pick = (s) => ({ pr: s.prAll, prc: s.prChecker, pru: s.prCube, nc: s.nChecker, nu: s.nCube, lc: r5(s.lossChecker), lu: r5(s.lossCube),
+      luck: r4(s.luckPts), ln: s.luckN, cnt: [s.cnt.doubtful + s.ccnt.doubtful, s.cnt.error + s.ccnt.error, s.cnt.blunder + s.ccnt.blunder] });
+    const decs = [];
+    let moveNo = 0;
+    for (const r of g.recs) {
+      if (r.p !== 0) continue;
+      if (r.k === 'move') {
+        moveNo++;
+        if (!r.an || r.forced || r.forcedNone || r.an.total <= 1) continue;
+        try { decs.push(moveFacts(r, moveNo)); } catch (e) { console.warn('history: move', e); }
+      } else if ((r.k === 'cube' || r.k === 'take') && r.an && r.counted) {
+        try { decs.push(cubeFacts(r)); } catch (e) { console.warn('history: cube', e); }
+      }
+    }
+    return {
+      id: M.id + ':' + g.no, v: VER, mid: M.id, no: g.no, t: g.t1 || M.savedAt || M.created, t0: g.t0 || M.created,
+      opp: M.opp || 'bot', lvl: M.level || null, name: M.oppName || '', mode: M.mode, mt: M.matchTo || 0, cube: !!M.cubeOn,
+      res: { w: g.result.winner, p: g.result.points, how: g.result.how, cv: g.result.cube || 1 },
+      me: pick(s0), op: pick(s1), dec: decs
+    };
+  }
+
+  /* ---------- storage ---------- */
+  let dbp = null, cache = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise((res) => {
+      try {
+        const r = indexedDB.open('prime-history', 1);
+        r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('games')) r.result.createObjectStore('games', { keyPath: 'id' }); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => res(null);
+        r.onblocked = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return dbp;
+  }
+  async function all() {
+    if (cache) return cache;
+    const d = await db();
+    const list = await new Promise((res) => {
+      if (!d) return res([]);
+      try { const q = d.transaction('games').objectStore('games').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); }
+      catch (e) { res([]); }
+    });
+    if (!cache) { cache = new Map(); for (const g of list) if (g && g.id) cache.set(g.id, g); }
+    return cache;
+  }
+  async function put(entries) {
+    const c = await all();
+    for (const e of entries) c.set(e.id, e);
+    const d = await db();
+    if (!d) return false;
+    return new Promise((res) => {
+      try {
+        const tx = d.transaction('games', 'readwrite'), st = tx.objectStore('games');
+        for (const e of entries) st.put(e);
+        tx.oncomplete = () => res(true); tx.onerror = () => res(false); tx.onabort = () => res(false);
+      } catch (e) { res(false); }
+    });
+  }
+  // Log every finished, analysed game of a match that isn't logged yet
+  async function record(M) {
+    if (!M || !M.games || M.mode === 'drill' || typeof Game === 'undefined') return 0;
+    const c = await all(), add = [];
+    M.games.forEach((g, i) => {
+      if (c.has(M.id + ':' + g.no)) return;
+      const e = summarise(M, i, Game.stats);
+      if (e) add.push(e);
+    });
+    if (add.length) await put(add);
+    return add.length;
+  }
+  // The matches already saved on this device (and the one in progress) fill in the log
+  async function backfill() {
+    let n = 0;
+    for (const M of (Store.get('history', []) || [])) n += await record(M).catch(() => 0);
+    const cur = Store.get('current', null);
+    if (cur) n += await record(cur).catch(() => 0);
+    return n;
+  }
+  async function setPractice(gameId, idx, tr) {
+    const c = await all(), g = c.get(gameId);
+    if (!g || !g.dec[idx]) return;
+    g.dec[idx].tr = tr;
+    await put([g]);
+  }
+  /* ---------- backup ---------- */
+  async function exportText() {
+    const c = await all();
+    return JSON.stringify({ app: 'prime-backgammon', kind: 'history', v: VER, saved: Date.now(), games: [...c.values()] });
+  }
+  async function importText(text) {
+    let o; try { o = JSON.parse(text); } catch (e) { throw new Error('That file isn’t a history backup'); }
+    if (!o || o.kind !== 'history' || !Array.isArray(o.games)) throw new Error('That file isn’t a history backup');
+    const c = await all(), add = [];
+    for (const g of o.games) {
+      if (!g || typeof g.id !== 'string' || !Array.isArray(g.dec) || !g.res || !g.me || typeof g.t !== 'number') continue;
+      if (!c.has(g.id)) add.push(g);
+    }
+    if (add.length) await put(add);
+    return { added: add.length, total: o.games.length };
+  }
+  async function clear() {
+    const d = await db(); cache = new Map();
+    if (!d) return;
+    await new Promise((res) => { try { const tx = d.transaction('games', 'readwrite'); tx.objectStore('games').clear(); tx.oncomplete = res; tx.onerror = res; } catch (e) { res(); } });
+  }
+
+  return { record, backfill, all, setPractice, exportText, importText, clear, dec, ctxX, trim, samePos,
+    // for tests
+    _: { contact, allHome, shots, features, situation, scoreTags, moveFacts, cubeFacts, summarise, bestOf, enc } };
+})();
+
+
+/* ===================== STATS & PRACTICE ===================== */
+// Everything on this screen is counted from the history log: the engine's verdicts and facts read off
+// the board. Each figure says what it counts, and how many decisions it rests on.
+const Stats = (() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const MIST = SKILL.doubtful;   // a "mistake" = 0.04 or more, the app's own doubtful line
+  const PHASES = [
+    ['open', 'Opening', 'Your first two moves of each game'],
+    ['mid', 'Middle game', 'Still in contact, not yet bearing off'],
+    ['boc', 'Bearing off, contact', 'All your checkers home, theirs not all past'],
+    ['race', 'Race', 'No contact left, not all home yet'],
+    ['bo', 'Bearing off', 'No contact, all your checkers home']
+  ];
+  const SITS = [
+    ['anchor', 'Holding an anchor', 'You own a point in their home board'],
+    ['bar', 'Entering from the bar', 'You had a checker on the bar'],
+    ['dbl', 'Rolled doubles', ''],
+    ['ahead', 'Leading the race', 'Fewer pips than them before your roll'],
+    ['behind', 'Trailing the race', 'More pips than them before your roll']
+  ];
+  const SCORES = [
+    ['money', 'Single games (money)', ''],
+    ['crawford', 'Crawford game', ''],
+    ['postc', 'Post-Crawford', 'One player 1-away, after the Crawford game'],
+    ['dmp', 'Double match point', 'Both 1-away'],
+    ['2away', '2-away', 'You or they need 2 points']
+  ];
+  const CHOICES = [
+    ['hit', 'Hitting', 'hit', 'hit'],
+    ['hit2', 'Hitting two checkers', 'hit two', 'hit two'],
+    ['mk5', 'Making your 5-point', 'made your 5-point', 'made it'],
+    ['mk7', 'Making your bar point', 'made your bar point', 'made it'],
+    ['mkH', 'Making a home-board point', 'made a new home-board point', 'made one'],
+    ['mkA', 'Making an anchor', 'made an anchor in their board', 'made one'],
+    ['brk', 'Breaking a point', 'broke a point', 'broke one'],
+    ['back', 'Moving a back checker', 'moved a checker out of their home board', 'moved one']
+  ];
+  const CUBE = [
+    ['missT', 'Missed double (they should take)', 'd'],
+    ['missP', 'Missed double (they should pass)', 'd'],
+    ['early', 'Doubled too soon', 'd'],
+    ['toogood', 'Doubled when too good', 'd'],
+    ['wtake', 'Wrong take', 't'],
+    ['wpass', 'Wrong pass', 't']
+  ];
+  const PERIODS = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last year'], ['all', 'All time']];
+
+  let F = Object.assign({ period: '30', opp: 'all', mode: 'all', fmt: 'all', cube: 'all' }, Store.get('statsFilter', {}));
+  let all = [], games = [], dec = [];
+
+  /* ---------- helpers ---------- */
+  const pr = (loss, n) => n ? 500 * loss / n : null;
+  const f1 = (x) => x == null ? '–' : x.toFixed(1);
+  const pc = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+  const sgn = (x, d = 2) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d);
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  function agg(ds) {
+    let loss = 0, mist = 0, bl = 0;
+    for (const d of ds) { loss += d.l; if (d.l >= MIST) mist++; if (d.l >= SKILL.blunder) bl++; }
+    return { n: ds.length, loss, mist, bl, pr: pr(loss, ds.length) };
+  }
+  function pass(g) {
+    if (F.period !== 'all' && g.t < Date.now() - (+F.period) * 864e5) return false;
+    if (F.opp === 'bot' && g.opp !== 'bot') return false;
+    if (F.opp === 'friend' && g.opp !== 'friend') return false;
+    if (/^L\d$/.test(F.opp) && !(g.opp === 'bot' && g.lvl === +F.opp.slice(1))) return false;
+    if (F.mode !== 'all' && (g.opp === 'friend' || g.mode !== F.mode)) return false;
+    if (F.fmt === 'money' && g.mt) return false;
+    if (F.fmt === 'match' && !g.mt) return false;
+    if (F.cube === 'on' && !g.cube) return false;
+    if (F.cube === 'off' && g.cube) return false;
+    return true;
+  }
+  function select() {
+    games = all.filter(pass).sort((a, b) => a.t - b.t);
+    dec = [];
+    // back-links for the screen only: not enumerable, so they never reach a backup or the database
+    for (const g of games) g.dec.forEach((d, i) => { Object.defineProperty(d, '_g', { value: g, configurable: true, writable: true }); Object.defineProperty(d, '_i', { value: i, configurable: true, writable: true }); dec.push(d); });
+  }
+
+  /* ---------- open / close ---------- */
+  async function open() {
+    let el = $('#stats');
+    if (!el) { el = document.createElement('div'); el.id = 'stats'; el.className = 'sx'; document.body.appendChild(el); }
+    el.hidden = false;
+    el.innerHTML = `<div class="sxh"><button class="iconbtn" id="sxBack" type="button" aria-label="Back">${ICON.back}</button><h1>Your stats</h1><div class="spacer"></div></div><div class="sxb"><p class="muted" style="padding:24px">Loading…</p></div>`;
+    $('#sxBack').onclick = close;
+    await History.backfill().catch(() => 0);
+    all = [...(await History.all()).values()];
+    render();
+  }
+  function close() { const el = $('#stats'); if (el) { el.hidden = true; el.innerHTML = ''; } }
+  const isOpen = () => { const el = $('#stats'); return !!(el && !el.hidden); };
+
+  /* ---------- screen ---------- */
+  function sel(id, opts, v) { return `<select class="sel" id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`; }
+  function render() {
+    select();
+    const lv = [...new Set(all.filter(g => g.opp === 'bot' && g.lvl).map(g => g.lvl))].sort();
+    const oppOpts = [['all', 'All opponents'], ['bot', 'Bot (all levels)']].concat(lv.map(l => ['L' + l, 'Bot · ' + ((LEVELS.find(x => x.v === l) || {}).name || l)])).concat([['friend', 'Friends']]);
+    const el = $('#stats');
+    const nDue = practicePool().filter(d => !d.tr || d.tr.due <= Date.now()).length;
+    el.innerHTML = `<div class="sxh">
+        <button class="iconbtn" id="sxBack" type="button" aria-label="Back">${ICON.back}</button>
+        <h1>Your stats</h1><div class="spacer"></div>
+        <button class="btnx primary sm" id="sxPractice" type="button" ${practicePool().length ? '' : 'disabled'}>Practise${nDue ? ` <span class="pill">${nDue}</span>` : ''}</button>
+      </div>
+      <div class="sxf">${sel('fPeriod', PERIODS, F.period)}${sel('fOpp', oppOpts, F.opp)}${sel('fMode', [['all', 'Normal & tutor'], ['normal', 'Normal'], ['tutor', 'Tutor']], F.mode)}${sel('fFmt', [['all', 'Games & matches'], ['money', 'Single games'], ['match', 'Matches']], F.fmt)}${sel('fCube', [['all', 'Cube on & off'], ['on', 'Cube on'], ['off', 'Cube off']], F.cube)}</div>
+      <div class="sxb" id="sxBody">${games.length ? body() : empty()}</div>`;
+    $('#sxBack').onclick = close;
+    $('#sxPractice').onclick = () => practice(null);
+    const bind = (id, k) => { $('#' + id).onchange = (e) => { F[k] = e.target.value; Store.set('statsFilter', F); const st = $('#sxBody').scrollTop; render(); $('#sxBody').scrollTop = st; }; };
+    bind('fPeriod', 'period'); bind('fOpp', 'opp'); bind('fMode', 'mode'); bind('fFmt', 'fmt'); bind('fCube', 'cube');
+    el.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => examples(b.dataset.ex));
+    el.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => practice(b.dataset.pr));
+    wireBackup();
+  }
+  function empty() {
+    return `<div class="sxc"><h2>No games yet${all.length ? ' for these filters' : ''}</h2>
+      <p class="muted">${all.length ? 'Try a longer period or fewer filters.' : 'Every game you finish is added here once its analysis is done. Your stats build up from there.'}</p></div>${backupCard()}`;
+  }
+  function body() {
+    return [overview(), prChart(), luckChart(), leaks(), table('Game phase', 'Every checker play with a real choice falls in exactly one phase.', PHASES, d => d.k === 'm', (d, k) => d.ph === k),
+      table('Situations', 'These overlap: one decision can be in several.', SITS, d => d.k === 'm', (d, k) => d.t.includes(k)),
+      table('Score', 'Checker plays and cube decisions together.', SCORES, () => true, (d, k) => d.t.includes(k)),
+      choices(), risk(), cube(), habits(), practiceCard(), backupCard()].join('');
+  }
+
+  /* ---------- overview ---------- */
+  function overview() {
+    const n = games.length, won = games.filter(g => g.res.w === 0).length;
+    let lc = 0, nc = 0, lu = 0, nu = 0, luck = 0, net = 0, pts = 0, bl = 0;
+    for (const g of games) { lc += g.me.lc; nc += g.me.nc; lu += g.me.lu; nu += g.me.nu; luck += g.me.luck; net += g.me.luck - g.op.luck; pts += g.res.w === 0 ? g.res.p : -g.res.p; bl += g.me.cnt[2]; }
+    const all_ = pr(lc + lu, nc + nu);
+    const tile = (v, l, sub) => `<div class="tile"><div class="v num">${v}</div><div class="l">${l}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+    return `<div class="sxc"><div class="tiles">
+      ${tile(n, n === 1 ? 'game' : 'games', `${won} won · ${n - won} lost`)}
+      ${tile(pc(won, n), 'won', `${sgn(pts, 0)} points overall`)}
+      ${tile(f1(all_), 'PR', prLabel(all_) || '')}
+      ${tile(f1(pr(lc, nc)), 'checker PR', `${nc} plays`)}
+      ${tile(f1(pr(lu, nu)), 'cube PR', `${nu} cube decisions`)}
+      ${tile(n ? sgn(luck / n) : '–', 'luck per game', 'points, vs an average roll')}
+      ${tile(n ? (bl / n).toFixed(2) : '–', 'blunders per game', `${bl} in all`)}
+    </div><p class="muted small">PR here is over every decision in these games (total equity lost ÷ decisions × 500), so long games count for more than short ones.</p></div>`;
+  }
+
+  /* ---------- charts ---------- */
+  function axisY(max, W, H, pad, fmt) {
+    let s = '';
+    const step = max > 40 ? 20 : max > 20 ? 10 : 5;
+    for (let v = 0; v <= max + 1e-9; v += step) { const y = H - pad.b - (v / max) * (H - pad.t - pad.b); s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y}" y2="${y}" class="grid"/><text x="${pad.l - 6}" y="${y + 4}" class="ax" text-anchor="end">${fmt ? fmt(v) : v}</text>`; }
+    return s;
+  }
+  function prChart() {
+    const pts = games.map(g => ({ g, n: g.me.nc + g.me.nu, l: g.me.lc + g.me.lu })).filter(x => x.n);
+    if (pts.length < 2) return '';
+    const W = 640, H = 210, pad = { l: 34, r: 12, t: 12, b: 26 };
+    const prs = pts.map(x => pr(x.l, x.n));
+    const max = Math.max(10, Math.ceil(Math.max(...prs) / 5) * 5);
+    const X = (i) => pad.l + (pts.length === 1 ? 0 : i * (W - pad.l - pad.r) / (pts.length - 1));
+    const Y = (v) => H - pad.b - Math.min(v, max) / max * (H - pad.t - pad.b);
+    // rolling: equity lost ÷ decisions over the last 10 games
+    const roll = pts.map((_, i) => { const w = pts.slice(Math.max(0, i - 9), i + 1); return pr(w.reduce((s, x) => s + x.l, 0), w.reduce((s, x) => s + x.n, 0)); });
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="PR per game, with a 10-game average">${axisY(max, W, H, pad)}`;
+    s += pts.map((x, i) => `<circle cx="${X(i)}" cy="${Y(prs[i])}" r="${pts.length > 80 ? 2.2 : 3.4}" class="dot"><title>${day(x.g.t)}: PR ${prs[i].toFixed(1)}</title></circle>`).join('');
+    s += `<path d="${roll.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('')}" class="line"/>`;
+    s += `<text x="${pad.l}" y="${H - 6}" class="ax">${day(pts[0].g.t)}</text><text x="${W - pad.r}" y="${H - 6}" class="ax" text-anchor="end">${day(pts[pts.length - 1].g.t)}</text></svg>`;
+    const last = roll[roll.length - 1];
+    return `<div class="sxc"><h2>PR over time</h2><p class="muted small">Dots: each game. Line: the last 10 games together. Lower is better. Latest 10-game PR <b class="num">${f1(last)}</b>.</p>${s}</div>`;
+  }
+  function luckChart() {
+    if (games.length < 2) return '';
+    const W = 640, H = 190, pad = { l: 34, r: 12, t: 12, b: 22 };
+    const net = games.map(g => g.me.luck - g.op.luck);
+    const m = Math.max(0.5, ...net.map(Math.abs));
+    const mid = pad.t + (H - pad.t - pad.b) / 2, k = (H - pad.t - pad.b) / 2 / m;
+    const bw = (W - pad.l - pad.r) / games.length;
+    let s = `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="Net luck per game, coloured by result">`;
+    s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${mid}" y2="${mid}" class="grid"/><text x="${pad.l - 6}" y="${pad.t + 8}" class="ax" text-anchor="end">${sgn(m, 1)}</text><text x="${pad.l - 6}" y="${H - pad.b}" class="ax" text-anchor="end">${sgn(-m, 1)}</text>`;
+    games.forEach((g, i) => {
+      const v = net[i], h = Math.max(1, Math.abs(v) * k), x = pad.l + i * bw + bw * 0.15;
+      s += `<rect x="${x.toFixed(1)}" y="${(v >= 0 ? mid - h : mid).toFixed(1)}" width="${Math.max(1, bw * 0.7).toFixed(1)}" height="${h.toFixed(1)}" class="${g.res.w === 0 ? 'won' : 'lost'}"><title>${day(g.t)}: ${g.res.w === 0 ? 'won' : 'lost'}, net luck ${sgn(v)}</title></rect>`;
+    });
+    s += `</svg>`;
+    const dec_ = games.filter((g, i) => Math.abs(net[i]) > 1e-9);
+    const luckierWon = dec_.filter(g => (g.me.luck - g.op.luck > 0) === (g.res.w === 0)).length;
+    const total = net.reduce((a, b) => a + b, 0);
+    return `<div class="sxc"><h2>Luck and results</h2>
+      <p class="muted small">Each bar is one game: how much luckier you were than your opponent, in points (up = you). <span class="key won"></span> won <span class="key lost"></span> lost.</p>${s}
+      <p>The luckier player won <b>${luckierWon} of ${dec_.length}</b> games (${pc(luckierWon, dec_.length)}). Your net luck over these games: <b class="num">${sgn(total)}</b> points.</p></div>`;
+  }
+
+  /* ---------- where the equity goes ---------- */
+  function totalLoss() { return dec.reduce((s, d) => s + d.l, 0); }
+  function trend(ds) {
+    // earlier half of the games vs the later half; only once there is enough to compare
+    const gs = [...new Set(ds.map(d => d._g))];
+    if (gs.length < 6 || ds.length < 30) return '';
+    const cut = new Set(gs.slice(0, Math.floor(gs.length / 2)));
+    const a = agg(ds.filter(d => cut.has(d._g))), b = agg(ds.filter(d => !cut.has(d._g)));
+    if (a.n < 10 || b.n < 10) return '';
+    const better = b.pr < a.pr;
+    return `<span class="trend ${better ? 'up' : 'down'}">earlier ${f1(a.pr)} → recent ${f1(b.pr)}</span>`;
+  }
+  function groupsAll() {
+    const g = [];
+    for (const [k, l] of PHASES) g.push({ id: 'ph:' + k, label: l, ds: dec.filter(d => d.k === 'm' && d.ph === k), checker: true });
+    for (const [k, l] of SITS) g.push({ id: 't:' + k, label: l, ds: dec.filter(d => d.k === 'm' && d.t.includes(k)), checker: true });
+    g.push({ id: 'cube:d', label: 'Doubling decisions', ds: dec.filter(d => d.k === 'c' && d.r === 'd') });
+    g.push({ id: 'cube:t', label: 'Take or pass decisions', ds: dec.filter(d => d.k === 'c' && d.r === 't') });
+    return g;
+  }
+  const groupById = (id) => {
+    if (id.startsWith('ch:')) { const [, k, w] = id.split(':'); const c = CHOICES.find(x => x[0] === k); return { id, label: c[1], checker: true, ds: dec.filter(d => d.k === 'm' && contactPh(d) && (w === 'miss' ? d.fb.includes(k) && !d.fp.includes(k) : !d.fb.includes(k) && d.fp.includes(k))) }; }
+    if (id.startsWith('risk:')) { const w = id.slice(5); return { id, label: w === 'more' ? 'Left more shots than best' : 'Left fewer shots than best', checker: true, ds: riskDs().filter(d => w === 'more' ? d.sh[0] > d.sh[1] : d.sh[0] < d.sh[1]) }; }
+    if (id.startsWith('ck:')) { const k = id.slice(3); return { id, label: CUBE.find(c => c[0] === k)[1], ds: dec.filter(d => d.k === 'c' && d.kind === k) }; }
+    if (id.startsWith('sc:')) { const k = id.slice(3); return { id, label: SCORES.find(c => c[0] === k)[1], checker: true, ds: dec.filter(d => d.t.includes(k)) }; }
+    return groupsAll().find(g => g.id === id);
+  };
+  const contactPh = (d) => d.ph === 'open' || d.ph === 'mid' || d.ph === 'boc';
+  function leaks() {
+    const T = totalLoss(), N = dec.length;
+    if (!N || T <= 0) return '';
+    const overall = pr(T, N);
+    const chk = dec.filter(d => d.k === 'm'), cub = dec.filter(d => d.k === 'c');
+    const base = { m: agg(chk).pr, c: agg(cub).pr };
+    const top = groupsAll().map(g => ({ ...g, a: agg(g.ds) })).filter(g => g.a.n >= 5 && g.a.loss > 0)
+      .sort((x, y) => y.a.loss - x.a.loss).slice(0, 3);
+    if (!top.length) return '';
+    return `<div class="sxc"><h2>Where your equity goes</h2>
+      <p class="muted small">The three situations where you gave away the most equity in total (they can overlap). Your PR across everything: <b class="num">${f1(overall)}</b>.</p>
+      <div class="leaks">${top.map((g, i) => `<div class="leak">
+        <div class="lt"><span class="rank">${i + 1}</span><b>${esc(g.label)}</b></div>
+        <div class="big num">${pc(g.a.loss, T)}</div><div class="muted small">of your equity lost, from ${pc(g.a.n, N)} of your decisions</div>
+        <div class="kv3"><span>PR here</span><b class="num">${f1(g.a.pr)}</b><span>${g.checker ? 'All your checker plays' : 'All your cube decisions'}</span><b class="num">${f1(g.checker ? base.m : base.c)}</b><span>Mistakes</span><b class="num">${g.a.mist} of ${g.a.n}</b></div>
+        ${trend(g.ds)}
+        <div class="row">${g.a.mist ? `<button class="btnx sm" data-ex="${g.id}">Examples</button>` : ''}${g.checker && g.ds.some(d => d.l >= MIST) ? `<button class="btnx sm" data-pr="${g.id}">Practise</button>` : ''}</div>
+      </div>`).join('')}</div></div>`;
+  }
+  function table(title, note, rows, base, inG) {
+    const T = totalLoss();
+    const ds0 = dec.filter(base);
+    const rs = rows.map(([k, l, n]) => ({ k, l, n, ds: ds0.filter(d => inG(d, k)) })).filter(r => r.ds.length);
+    if (!rs.length) return '';
+    const maxShare = Math.max(...rs.map(r => agg(r.ds).loss / (T || 1)), 0.01);
+    const prefix = title === 'Game phase' ? 'ph:' : title === 'Situations' ? 't:' : 'sc:';
+    return `<div class="sxc"><h2>${title}</h2><p class="muted small">${note} Mistake = losing ${MIST.toFixed(2)} or more.</p>
+      <div class="tbl"><div class="th"><span></span><span>Decisions</span><span>PR</span><span>Mistakes</span><span>Share of equity lost</span></div>
+      ${rs.map(r => { const a = agg(r.ds), sh = T ? a.loss / T : 0; return `<div class="tr" ${a.mist ? `data-ex="${prefix + r.k}" role="button" tabindex="0"` : ''}>
+        <span><b>${esc(r.l)}</b>${r.n ? `<i>${esc(r.n)}</i>` : ''}</span><span class="num">${a.n}</span><span class="num">${f1(a.pr)}</span><span class="num">${a.mist ? `${a.mist} (${pc(a.mist, a.n)})` : '0'}</span>
+        <span class="bar"><i style="width:${(100 * sh / maxShare).toFixed(1)}%"></i><b class="num">${pc(a.loss, T)}</b></span></div>`; }).join('')}
+      </div></div>`;
+  }
+  function choices() {
+    const ds = dec.filter(d => d.k === 'm' && contactPh(d) && d.fb && d.fp);
+    if (ds.length < 5) return '';
+    const rows = CHOICES.map(([k, l, did]) => {
+      const yes = ds.filter(d => d.fb.includes(k)), no = ds.filter(d => !d.fb.includes(k));
+      const yesYou = yes.filter(d => d.fp.includes(k)).length, noYou = no.filter(d => d.fp.includes(k)).length;
+      if (!yes.length && !noYou) return '';
+      const missL = yes.filter(d => !d.fp.includes(k)).reduce((s, d) => s + d.l, 0), extraL = no.filter(d => d.fp.includes(k)).reduce((s, d) => s + d.l, 0);
+      return `<div class="ch"><b>${l}</b>
+        <div class="cr" ${yes.length - yesYou ? `data-ex="ch:${k}:miss" role="button" tabindex="0"` : ''}><span>When the best play ${did}: you did too in <b class="num">${yesYou} of ${yes.length}</b></span><span class="num muted">${yes.length - yesYou ? `missed ${yes.length - yesYou}, cost ${missL.toFixed(2)}` : ''}</span></div>
+        <div class="cr" ${noYou ? `data-ex="ch:${k}:extra" role="button" tabindex="0"` : ''}><span>When it didn’t: you did anyway in <b class="num">${noYou} of ${no.length}</b></span><span class="num muted">${noYou ? `cost ${extraL.toFixed(2)}` : ''}</span></div></div>`;
+    }).join('');
+    return `<div class="sxc"><h2>Move choices</h2><p class="muted small">Your play compared with the best play, in positions with contact (${ds.length} decisions). “Cost” is the equity lost in those decisions. Tap a line for examples.</p><div class="chs">${rows}</div></div>`;
+  }
+  const riskDs = () => dec.filter(d => d.k === 'm' && contactPh(d) && d.l >= MIST && d.sh);
+  function risk() {
+    const ds = riskDs();
+    if (ds.length < 3) return '';
+    const more = ds.filter(d => d.sh[0] > d.sh[1]), fewer = ds.filter(d => d.sh[0] < d.sh[1]), same = ds.length - more.length - fewer.length;
+    const avg = (xs) => xs.length ? (xs.reduce((s, d) => s + Math.abs(d.sh[0] - d.sh[1]), 0) / xs.length).toFixed(1) : '0';
+    const gp = ds.filter(d => d.pp && d.pb);
+    const g1 = gp.filter(d => d.pb[1] - d.pp[1] >= 0.01), g2 = gp.filter(d => d.pp[3] - d.pb[3] >= 0.01), g3 = gp.filter(d => d.pb[0] - d.pp[0] >= 0.01);
+    const L = (xs) => xs.reduce((s, d) => s + d.l, 0).toFixed(2);
+    return `<div class="sxc"><h2>Risk and gammons</h2><p class="muted small">Your ${ds.length} mistakes in positions with contact, compared with the best play. Shots = how many of their 36 rolls hit a checker of yours.</p>
+      <div class="split">
+        <div class="sp" ${more.length ? 'data-ex="risk:more" role="button" tabindex="0"' : ''}><div class="big num">${more.length}</div><div>left <b>more shots</b> than the best play <span class="muted">(by ${avg(more)} on average · cost ${L(more)})</span></div></div>
+        <div class="sp" ${fewer.length ? 'data-ex="risk:fewer" role="button" tabindex="0"' : ''}><div class="big num">${fewer.length}</div><div>left <b>fewer shots</b> than the best play <span class="muted">(by ${avg(fewer)} · cost ${L(fewer)})</span></div></div>
+        <div class="sp"><div class="big num">${same}</div><div>left the same number</div></div>
+      </div>
+      ${gp.length ? `<p class="muted small" style="margin-top:14px">From the engine’s win and gammon chances for each move (differences of 1 percentage point or more):</p>
+      <div class="kv4"><span>Won fewer gammons than the best play</span><b class="num">${g1.length} of ${gp.length}</b><span>Risked more gammon losses</span><b class="num">${g2.length} of ${gp.length}</b><span>Won fewer games</span><b class="num">${g3.length} of ${gp.length}</b></div>` : ''}</div>`;
+  }
+  function cube() {
+    const dd = dec.filter(d => d.k === 'c' && d.r === 'd'), tt = dec.filter(d => d.k === 'c' && d.r === 't');
+    if (!dd.length && !tt.length) return '';
+    const a = agg(dd), b = agg(tt);
+    const first = agg(dec.filter(d => d.k === 'c' && d.cv === 1)), re = agg(dec.filter(d => d.k === 'c' && d.cv > 1));
+    const row = ([k, l, r]) => { const xs = dec.filter(d => d.k === 'c' && d.kind === k); const base = r === 'd' ? dd.length : tt.length; return `<div class="tr" ${xs.length ? `data-ex="ck:${k}" role="button" tabindex="0"` : ''}><span><b>${l}</b></span><span class="num">${xs.length} of ${base}</span><span class="num">${xs.length ? xs.reduce((s, d) => s + d.l, 0).toFixed(2) : '–'}</span></div>`; };
+    return `<div class="sxc"><h2>Cube</h2>
+      <div class="tiles">
+        <div class="tile"><div class="v num">${f1(a.pr)}</div><div class="l">PR doubling</div><div class="s">${a.n} decisions</div></div>
+        <div class="tile"><div class="v num">${f1(b.pr)}</div><div class="l">PR taking</div><div class="s">${b.n} decisions</div></div>
+        <div class="tile"><div class="v num">${f1(first.pr)}</div><div class="l">PR, first double</div><div class="s">${first.n} decisions</div></div>
+        <div class="tile"><div class="v num">${f1(re.pr)}</div><div class="l">PR, redoubles</div><div class="s">${re.n} decisions</div></div>
+      </div>
+      <div class="tbl t3"><div class="th"><span>Wrong decision</span><span>How often</span><span>Equity lost</span></div>${CUBE.map(row).join('')}</div>
+      <p class="muted small">“Doubled when too good”: the engine would have played on for a gammon. Doubling decisions only count where doubling was close or you got it wrong, as in the analysis.</p></div>`;
+  }
+  function habits() {
+    const ds = dec.filter(d => d.k === 'm' && d.ms);
+    const B = [[0, 5e3, 'Under 5 s'], [5e3, 15e3, '5–15 s'], [15e3, 30e3, '15–30 s'], [30e3, 1e9, 'Over 30 s']];
+    const tut = dec.filter(d => d.k === 'm' && d.tu && d.tu.stop);
+    const re = tut.filter(d => d.tu.re), found = re.filter(d => d.tu.found === 1);
+    if (ds.length < 10 && !tut.length) return '';
+    return `<div class="sxc"><h2>Habits</h2>
+      ${ds.length >= 10 ? `<p class="muted small">How long you took over each checker play (from when you could move to pressing Done), and how well those plays went.</p>
+      <div class="tbl t4"><div class="th"><span>Thinking time</span><span>Plays</span><span>PR</span><span>Mistakes</span></div>
+      ${B.map(([lo, hi, l]) => { const xs = ds.filter(d => d.ms >= lo && d.ms < hi); const a = agg(xs); return xs.length ? `<div class="tr"><span><b>${l}</b></span><span class="num">${a.n}</span><span class="num">${f1(a.pr)}</span><span class="num">${pc(a.mist, a.n)}</span></div>` : ''; }).join('')}</div>` : ''}
+      ${tut.length ? `<p style="margin-top:14px">The tutor stopped you <b>${tut.length}</b> time${tut.length === 1 ? '' : 's'}. You reassessed <b>${re.length}</b> and found the best play on the second try in <b>${found.length} of ${re.length}</b>.</p>` : ''}</div>`;
+  }
+
+  /* ---------- examples ---------- */
+  function boardHTML(d, opts = {}) {
+    const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
+    const st = { b: [me, opp], cubeOn: false };
+    if (d.k === 'm') { st.dice = d.d; st.diceP = 0; if (!opts.plain) st.compare = { p: 0, played: d.pl, best: d.be }; }
+    return staticBoardSVG(st, { flip: Settings.flip, humanLight: Settings.humanLight, label: 'Your move (gold) and the best move (green)' });
+  }
+  function exItem(d) {
+    const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25)), g = d._g;
+    const when = `${day(g.t)} · ${g.opp === 'friend' ? 'vs ' + esc(g.name || 'friend') : 'vs bot'}${g.mt ? ` · ${g.mt}-pt` : ''}`;
+    if (d.k === 'm') return `<div class="ex"><div class="mini">${boardHTML(d)}</div><div class="exi">
+      <div class="exh">${UI.chipFor(d.l)}<span class="num">−${d.l.toFixed(3)}</span><span class="muted small">${when}</span></div>
+      <div class="ln"><span class="k amber">You</span><span class="num">${d.d.join('-')}: ${esc(R.notation(me, opp, d.pl))}</span></div>
+      <div class="ln"><span class="k green">Best</span><span class="num">${esc(R.notation(me, opp, d.be))}</span></div>
+      <div class="muted small">Shots left: yours ${d.sh[0]}, best ${d.sh[1]}</div></div></div>`;
+    const names = { nodouble: 'No double', double: 'Double', take: 'Take', pass: 'Pass' };
+    const right = { nd: 'no double', dt: 'double, take', dp: 'double, pass' }[d.right];
+    return `<div class="ex"><div class="mini">${boardHTML(d, { plain: true })}</div><div class="exi">
+      <div class="exh">${UI.chipFor(d.l)}<span class="num">−${d.l.toFixed(3)}</span><span class="muted small">${when}</span></div>
+      <div class="ln"><span class="k amber">You</span><span>${names[d.a] || d.a}${d.cv > 1 ? ` (cube at ${d.cv})` : ''}</span></div>
+      <div class="ln"><span class="k green">Right</span><span>${right}</span></div>
+      <div class="muted small num">No double ${d.eq[0].toFixed(3)} · Double/take ${d.eq[1].toFixed(3)} · Double/pass ${d.eq[2].toFixed(3)}</div></div></div>`;
+  }
+  function examples(id) {
+    const g = groupById(id); if (!g) return;
+    const xs = g.ds.filter(d => d.l >= MIST).sort((a, b) => b.l - a.l).slice(0, 12);
+    if (!xs.length) return;
+    const card = UI.openCard(`<h2>${esc(g.label)}</h2><p class="sub">Your ${xs.length === 1 ? 'mistake' : `${xs.length} biggest mistakes`} here, largest first.${g.checker ? ' Gold: your move. Green: the best move. Pale: what both did.' : ''}</p>
+      <div class="exs">${xs.map(exItem).join('')}</div>
+      <div class="row" style="justify-content:flex-end">${g.checker ? `<button class="btnx" id="exPr">Practise these</button>` : ''}<button class="btnx primary" id="exOk">Close</button></div>`, { wide: true });
+    card.querySelector('#exOk').onclick = () => UI.closeCard();
+    const p = card.querySelector('#exPr'); if (p) p.onclick = () => { UI.closeCard(true); practice(id); };
+  }
+
+  /* ---------- practice ---------- */
+  function practicePool(id) {
+    let ds = dec.filter(d => d.k === 'm' && d.l >= MIST && d.b && d.be && d.be.length);
+    if (id) { const g = groupById(id); const set = new Set(g ? g.ds : []); ds = ds.filter(d => set.has(d)); }
+    return ds;
+  }
+  const BOX_DAYS = [0, 1, 3, 7, 21];
+  let run = null;
+  async function practice(id) {
+    if (Game.M && Game.M.opp === 'friend' && !Game.M.over) { UI.toast('Finish your game with your friend first'); return; }
+    const now = Date.now();
+    const pool = practicePool(id);
+    if (!pool.length) { UI.toast('No mistakes to practise here yet'); return; }
+    const due = pool.filter(d => !d.tr || d.tr.due <= now).sort((a, b) => b.l - a.l);
+    const later = pool.filter(d => d.tr && d.tr.due > now).sort((a, b) => a.tr.due - b.tr.due);
+    const list = due.concat(later).slice(0, 10);
+    const label = id ? (groupById(id) || {}).label : null;
+    close();
+    run = { list, i: 0, good: 0, done: 0, stop: false, label };
+    while (run && !run.stop && run.i < run.list.length) {
+      const d = run.list[run.i];
+      const r = await puzzle(d, run.i, run.list.length, label);
+      if (!run || run.stop) break;
+      if (r === 'again') continue;
+      run.i++;
+    }
+    if (run && !run.stop) summary();
+  }
+  async function puzzle(d, i, n, label) {
+    const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
+    const info = `Practice ${i + 1} of ${n}${label ? ' · ' + label : ''} · from ${day(d._g.t)}`;
+    UI.toast(`Find the best play for ${d.d.join('-')}`);
+    const res = await Game.startDrill({ b: d.b, d: d.d, c: d.c, lv: d.lv, info });
+    if (!res || !run || run.stop) { run = null; return 'stop'; }
+    if (res.error) { UI.toast('Couldn’t check that move'); return 'next'; }
+    const loss = res.loss, ok = loss < MIST;
+    // spaced repetition: right -> see it later and later; wrong -> again next session
+    const box = ok ? Math.min(4, ((d.tr && d.tr.box) || 0) + 1) : 0;
+    const tr = { box, due: Date.now() + BOX_DAYS[box] * 864e5, n: ((d.tr && d.tr.n) || 0) + 1, ok: ((d.tr && d.tr.ok) || 0) + (ok ? 1 : 0), last: Date.now() };
+    d.tr = tr;
+    History.setPractice(d._g.id, d._i, tr).catch(() => { });
+    run.done++; if (ok) run.good++;
+    const mine = R.notation(me, opp, res.played), best = R.notation(me, opp, res.best), orig = R.notation(me, opp, d.pl);
+    const isBest = History.samePos(me, opp, res.played, res.best);
+    const head = isBest ? `<span class="chip good">Best play</span><span class="title">You found it</span>`
+      : ok ? `<span class="chip good">Fine</span><span class="title">Not a mistake</span><span class="chip plain num">${fmtLoss(loss)}</span>`
+      : `${UI.chipFor(loss)}<span class="title">Not the best play</span><span class="chip plain num">${fmtLoss(loss)}</span>`;
+    return new Promise(resolve => {
+      const show = (second) => {
+        const t = UI.banner(`<div class="thead">${head}</div>
+          <div class="tmsg">You played <b class="num">${esc(mine)}</b>${isBest ? '' : `; best is <b class="num">${esc(best)}</b>`}. In the game you played <span class="num">${esc(orig)}</span> (${fmtLoss(d.l)}).</div>
+          <div class="actions">${!isBest && !second ? '<button class="btnx" data-c="show">Show both</button>' : ''}${!ok ? '<button class="btnx" data-c="again">Try again</button>' : ''}<button class="btnx primary" data-c="next">${i + 1 < n ? 'Next position' : 'Finish'}</button><button class="btnx" data-c="stop">Stop</button></div>`);
+        t.onclick = async (e) => {
+          const b = e.target.closest('button'); if (!b) return;
+          if (b.dataset.c === 'show') { t.querySelectorAll('button').forEach(x => x.disabled = true); await Game.drillShowBest(res); show(true); return; }
+          UI.hideBanner();
+          if (b.dataset.c === 'stop') { stopPractice(); resolve('stop'); return; }
+          resolve(b.dataset.c);
+        };
+      };
+      show(false);
+    });
+  }
+  function summary() {
+    const r = run; run = null;
+    const card = UI.openCard(`<h2>Practice done</h2><p class="sub">You found a good play (losing less than ${MIST.toFixed(2)}) in <b>${r.good} of ${r.done}</b> position${r.done === 1 ? '' : 's'}.</p>
+      <p class="muted small">Positions you got right come back after longer and longer gaps (1, 3, 7, then 21 days). Ones you missed come back next time.</p>
+      <div class="row" style="justify-content:flex-end"><button class="btnx" id="pdStats">Your stats</button><button class="btnx primary" id="pdOk">Back to the game</button></div>`, { dismiss: false });
+    card.querySelector('#pdOk').onclick = () => { UI.closeCard(true); Game.endDrill(); };
+    card.querySelector('#pdStats').onclick = () => { UI.closeCard(true); Game.endDrill(); setTimeout(open, 50); };
+  }
+  function stopPractice() {
+    if (run) run.stop = true;
+    run = null;
+    UI.hideBanner();
+    Game.endDrill();
+  }
+  function practiceCard() {
+    const pool = practicePool(), now = Date.now();
+    if (!pool.length) return '';
+    const due = pool.filter(d => !d.tr || d.tr.due <= now).length, tried = pool.filter(d => d.tr), right = tried.filter(d => d.tr.box > 0).length;
+    return `<div class="sxc"><h2>Practice</h2>
+      <p>${pool.length} of your mistakes from these games can be practised: ${due} ready now${tried.length ? `, ${right} of the ${tried.length} you’ve tried are currently right` : ''}.</p>
+      <p class="muted small">Each one is your real position and roll. Play it on the board and the engine grades your answer at the same strength as the original analysis.</p>
+      <button class="btnx primary" data-pr="" ${due ? '' : 'disabled'}>Practise ${Math.min(10, due || pool.length)} positions</button></div>`;
+  }
+
+  /* ---------- backup ---------- */
+  function backupCard() {
+    return `<div class="sxc"><h2>Your history</h2>
+      <p class="muted small">${all.length} game${all.length === 1 ? '' : 's'} saved on this device, in this browser. Each place you play (browser, home-screen app, Claude, desktop app) keeps its own. Back up to keep it safe or move it to another device.</p>
+      <div class="row"><button class="btnx" id="bkSave">Back up</button><button class="btnx" id="bkLoad">Restore from file</button><input type="file" id="bkFile" accept=".json,.txt,application/json,text/plain" hidden></div></div>`;
+  }
+  function wireBackup() {
+    const s = $('#bkSave'), l = $('#bkLoad'), f = $('#bkFile');
+    if (s) s.onclick = async () => {
+      const text = await History.exportText(), d = new Date();
+      const name = `prime-history-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
+      const host = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+      if (host) { try { await host.save({ filename: name + '.txt', data: text }); UI.toast('Backup saved'); } catch (e) { if (e && e.code !== 'declined') UI.toast('Saving is blocked here'); } return; }
+      try {
+        const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        UI.toast('Backup saved');
+      } catch (e) { UI.toast('Couldn’t save the backup here'); }
+    };
+    if (l) l.onclick = () => f.click();
+    if (f) f.onchange = async () => {
+      const file = f.files && f.files[0]; if (!file) return;
+      try { const r = await History.importText(await file.text()); UI.toast(`Restored ${r.added} new game${r.added === 1 ? '' : 's'}`); all = [...(await History.all()).values()]; render(); }
+      catch (e) { UI.toast(e.message || 'Couldn’t read that file'); }
+      f.value = '';
+    };
+  }
+
+  return { open, close, isOpen, practice, stopPractice };
 })();
 
 UI.init();

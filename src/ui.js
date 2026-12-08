@@ -136,6 +136,7 @@ const UI = (() => {
       side.classList.toggle('turn', turn === p);
       if (el.textContent !== v) { const first = el.textContent === ''; el.textContent = v; if (!first) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } }
     }
+    if (M.mode === 'drill') { mi.textContent = M.drillInfo || 'Practice'; return; }
     const bits = [];
     bits.push(M.matchTo ? `${M.matchTo}-point match` : 'Single game');
     bits.push(`Game ${g ? g.no : 1}`);
@@ -152,7 +153,7 @@ const UI = (() => {
     closeCard(true);
     const s = document.createElement('div');
     s.className = 'scrim' + (swap ? ' swap' : ''); s.id = 'scrim';
-    s.innerHTML = `<div class="card" role="dialog" aria-modal="true">${html}</div>`;
+    s.innerHTML = `<div class="card${opts.wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
     if (opts.dismiss !== false) s.addEventListener('pointerdown', (e) => { if (e.target === s) closeCard(); });
     document.body.appendChild(s);
     const f = s.querySelector('[autofocus]') || s.querySelector('button');
@@ -356,11 +357,12 @@ const UI = (() => {
     menuAnchor = anchor;
     const m = document.createElement('div');
     m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu');
-    const live = Game.M && !Game.M.over && Game.phase !== 'over';
-    m.innerHTML = `<button role="menuitem" data-a="new">${ICON.plus}New match</button>
+    const live = Game.M && !Game.M.over && Game.phase !== 'over' && !Game.inDrill;
+    m.innerHTML = `${Game.inDrill ? `<button role="menuitem" data-a="enddrill">${ICON.close}Stop practising</button>` : ''}<button role="menuitem" data-a="new">${ICON.plus}New match</button>
       ${Game.M && Game.M.over ? `<button role="menuitem" data-a="rematch">${ICON.plus}Rematch${Game.rematchAsked ? ' <span class="chip plain">asked</span>' : ''}</button>` : ''}
       ${live ? `<button role="menuitem" data-a="resign">${ICON.flag}Resign…</button>` : ''}
       <div class="sep"></div>
+      <button role="menuitem" data-a="stats">${ICON.chart}Your stats</button>
       <button role="menuitem" data-a="settings">${ICON.gear}Settings</button>`;
     document.body.appendChild(m);
     placeMenu();
@@ -372,6 +374,8 @@ const UI = (() => {
       if (b.dataset.a === 'rematch') { if (!$('#review').hidden) Review.close(); rematch(); }
       if (b.dataset.a === 'resign') showResign();
       if (b.dataset.a === 'settings') showSettings();
+      if (b.dataset.a === 'stats') Stats.open();
+      if (b.dataset.a === 'enddrill') Stats.stopPractice();
     });
     setTimeout(() => document.addEventListener('pointerdown', outside), 0);
   }
@@ -593,6 +597,7 @@ const UI = (() => {
     if (matchOver && Game.rematchAsked) rematchUI('asked');
     // finish pending analyses for this game
     for (const r of g.recs) await Game.ensureAnalysis(r);
+    History.record(M).catch(() => { });   // into the permanent log, once every decision is analysed
     if (!M.over) Store.set('current', M);
     if (M.over) { const hist = Store.get('history', []); const i = hist.findIndex(h => h.id === M.id); const copy = clone(M); copy.cur = null; if (i >= 0) hist[i] = copy; Store.set('history', hist); }
     const el = $('#goStats'); if (!el) return;
@@ -674,7 +679,7 @@ const UI = (() => {
     $('#btnReview').innerHTML = ICON.chart + '<span class="lt">Review</span>';
     $('.brand').insertAdjacentHTML('afterbegin', ICON.logo);
     $('#btnMenu').onclick = (e) => showMenu(e.currentTarget);
-    $('#btnReview').onclick = () => { if (Game.M && Game.M.opp === 'friend' && !Game.M.over && Game.phase !== 'over' && !Game.M.friendLeft) { toast('Analysis opens when the game ends'); return; } if (Game.M) Review.open(Game.M, Game.M.games.length > 1 ? 'all' : 0); else { const h = Store.get('history', [])[0]; if (h) Review.open(h); else toast('Play a game first'); } };
+    $('#btnReview').onclick = () => { if (Game.inDrill) { Stats.open(); return; } if (Game.M && Game.M.opp === 'friend' && !Game.M.over && Game.phase !== 'over' && !Game.M.friendLeft) { toast('Analysis opens when the game ends'); return; } if (Game.M) Review.open(Game.M, Game.M.games.length > 1 ? 'all' : 0); else { const h = Store.get('history', [])[0]; if (h) Review.open(h); else toast('Play a game first'); } };
     board = createBoard($('#board'), {
       canPick: (f) => Game.canPick(f),
       queueTap: (f) => Game.queueTap(f),
@@ -690,12 +695,14 @@ const UI = (() => {
       sound: (k, p) => Sound.play(k, p)
     });
     Sound.on = Settings.sound;
-    Game.attach(board, { update, toast, tutorMove, tutorCube, botResigns, gameOver, rematch: rematchUI, clearTransient: () => { hideBanner(); closeMenu(); }, friendLeft });
+    Game.attach(board, { update, toast, showSetup, tutorMove, tutorCube, botResigns, gameOver, rematch: rematchUI, clearTransient: () => { hideBanner(); closeMenu(); }, friendLeft });
     document.addEventListener('keydown', (e) => {
-      if ($('#scrim') || !$('#review').hidden || $('#menu')) { if (e.key === 'Escape') { closeMenu(); if (!$('#review').hidden) Review.back(); } return; }
+      if ($('#scrim') || !$('#review').hidden || $('#menu') || Stats.isOpen()) { if (e.key === 'Escape') { closeMenu(); if (!$('#review').hidden) Review.back(); else if (!$('#scrim') && Stats.isOpen()) Stats.close(); } return; }
       if (!$('#tutor').hidden) return;
       Game.key(e);
     });
+    // fill the permanent history from saved matches once the app is idle (no engine calls; analysed games only)
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => History.backfill().catch(() => { })), 2500);
     // initial board behind the setup card
     idleBoard();
     update();
@@ -774,5 +781,5 @@ const UI = (() => {
     const g = M.games[M.games.length - 1];
     if (g && g.result) gameOver(g, M, true);
   }
-  return { init, toast, update, showSetup, closeCard, renderBar, placeMenu, afterReview };
+  return { init, toast, update, showSetup, closeCard, renderBar, placeMenu, afterReview, banner, hideBanner, openCard, chipFor, relayout: () => relayout() };
 })();
