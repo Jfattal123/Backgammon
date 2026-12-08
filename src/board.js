@@ -1113,6 +1113,21 @@ function createBoard(svg, cb) {
   }
   svg.addEventListener('pointerup', (ev) => endDrag(ev, false));
   svg.addEventListener('pointercancel', (ev) => endDrag(ev, true));
+  // iOS can drop the finger without a pointerup/cancel (rotating, a system gesture): never leave a drag hanging,
+  // or taps on the highlighted points stop working
+  svg.addEventListener('lostpointercapture', (ev) => { if (drag && ev.pointerId === drag.pointerId) endDrag(ev, true); });
+  // a layout change mid-gesture: put the held checker back and forget the half-finished pick
+  function resetInput() {
+    if (drag) {
+      const d = drag; drag = null;
+      try { svg.releasePointerCapture(d.pointerId); } catch (e) { }
+      const el = els.get(d.id);
+      if (el) { el.classList.remove('dragging'); setLift(el, 0); }
+      if (d.moved && posOf.get(d.id)) animateTo(d.id, d.orig, 1, 'held').then(orderZ);
+    }
+    heldId = null;
+    if (selFrom != null || dests) { selFrom = null; clearDests(); }
+  }
 
   let selFrom = null, heldId = null;   // heldId: the checker just dropped from a drag (it comes down from the hand, no second lift)
   function select(from) {
@@ -1132,6 +1147,7 @@ function createBoard(svg, cb) {
   build();
   return {
     rebuild(b, o) {
+      resetInput();
       if (o) { flip = !!o.flip; humanLight = o.humanLight !== false; showPips = o.pips !== false; if (o.rot != null) rot = o.rot; if (o.slots) slots = o.slots; if (o.compact != null) compact = o.compact === 'slim' ? 'slim' : !!o.compact; mid = o.mid || 0; }
       G.setFrame(compact); G.setSlots(slots, mid);
       if (o && o.px) G.setTextScale(o.px.w / G.W);
@@ -1143,7 +1159,7 @@ function createBoard(svg, cb) {
       layers.arrows.innerHTML = arrowsNow();
       if (o && o.px) size(o.px.w, o.px.h);
     },
-    size,
+    size, resetInput,
     get rot() { return rot; },
     get slots() { return slots; },
     get compact() { return compact; },

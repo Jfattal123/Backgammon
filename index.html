@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style><link rel="icon" href="favicon.ico" sizes="32x32"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Prime"><script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var first = !navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js").then(function (reg) { if (!first) return; var w = reg.installing || reg.waiting; if (!w) return; w.addEventListener("statechange", function () { if (w.state === "activated" && window.UI && UI.toast) UI.toast("Ready to play offline"); }); }).catch(function () {}); });</script><title>Prime Backgammon</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style><link rel="icon" href="favicon.ico" sizes="32x32"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-title" content="Prime"><script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var first = !navigator.serviceWorker.controller; navigator.serviceWorker.register("sw.js").then(function (reg) { if (!first) return; var w = reg.installing || reg.waiting; if (!w) return; w.addEventListener("statechange", function () { if (w.state === "activated" && window.UI && UI.toast) UI.toast("Ready to play offline"); }); }).catch(function () {}); });</script><title>Prime Backgammon</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22bg%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%2324403f%22/%3E%3Cstop offset=%221%22 stop-color=%22%2311201f%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22sand%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23ecd9b0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c9aa74%22/%3E%3C/linearGradient%3E%3ClinearGradient id=%22teal%22 x1=%220%22 y1=%221%22 x2=%220%22 y2=%220%22%3E%3Cstop offset=%220%22 stop-color=%22%234f9ea0%22/%3E%3Cstop offset=%221%22 stop-color=%22%232c6f72%22/%3E%3C/linearGradient%3E%3CradialGradient id=%22gold%22 cx=%2238%25%22 cy=%2232%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffd27a%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23e6a234%22/%3E%3Cstop offset=%221%22 stop-color=%22%23b8761a%22/%3E%3C/radialGradient%3E%3CradialGradient id=%22ivory%22 cx=%2238%25%22 cy=%2232%25%22 r=%2275%25%22%3E%3Cstop offset=%220%22 stop-color=%22%23ffffff%22/%3E%3Cstop offset=%22.6%22 stop-color=%22%23efe8da%22/%3E%3Cstop offset=%221%22 stop-color=%22%23c9bfae%22/%3E%3C/radialGradient%3E%3C/defs%3E %3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22url(%23bg)%22/%3E %3Cpath d=%22M7 5 H31 L19 50 Z%22 fill=%22url(%23sand)%22/%3E %3Cpath d=%22M33 59 H57 L45 14 Z%22 fill=%22url(%23teal)%22/%3E %3Ccircle cx=%2219%22 cy=%2216%22 r=%2210.5%22 fill=%22%23071110%22 opacity=%22.5%22 transform=%22translate(0 1.4)%22/%3E%3Ccircle cx=%2219%22 cy=%2216%22 r=%2210.5%22 fill=%22url(%23gold)%22/%3E%3Ccircle cx=%2219%22 cy=%2216%22 r=%226.3%22 fill=%22none%22 stroke=%22%238a5512%22 stroke-opacity=%22.55%22 stroke-width=%221.5%22/%3E %3Ccircle cx=%2245%22 cy=%2248%22 r=%2210.5%22 fill=%22%23071110%22 opacity=%22.5%22 transform=%22translate(0 1.4)%22/%3E%3Ccircle cx=%2245%22 cy=%2248%22 r=%2210.5%22 fill=%22url(%23ivory)%22/%3E%3Ccircle cx=%2245%22 cy=%2248%22 r=%226.3%22 fill=%22none%22 stroke=%22%238d8473%22 stroke-opacity=%22.55%22 stroke-width=%221.5%22/%3E %3C/svg%3E">
 <meta name="theme-color" content="#172427">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -63,6 +63,9 @@
 }
 
 html, body { height: 100%; }
+/* the page is a fixed sheet: it can't scroll, bounce or drift sideways, so the board stays where it was drawn */
+html { overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
+body { position: fixed; inset: 0; width: 100%; overscroll-behavior: none; margin: 0; }
 body { background: var(--bg) radial-gradient(120% 85% at 50% 38%, var(--bg-hi) 0%, var(--bg) 78%) no-repeat; color: var(--fg); font-family: var(--font-ui); font-size: 15px; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; touch-action: manipulation; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
@@ -2044,6 +2047,21 @@ function createBoard(svg, cb) {
   }
   svg.addEventListener('pointerup', (ev) => endDrag(ev, false));
   svg.addEventListener('pointercancel', (ev) => endDrag(ev, true));
+  // iOS can drop the finger without a pointerup/cancel (rotating, a system gesture): never leave a drag hanging,
+  // or taps on the highlighted points stop working
+  svg.addEventListener('lostpointercapture', (ev) => { if (drag && ev.pointerId === drag.pointerId) endDrag(ev, true); });
+  // a layout change mid-gesture: put the held checker back and forget the half-finished pick
+  function resetInput() {
+    if (drag) {
+      const d = drag; drag = null;
+      try { svg.releasePointerCapture(d.pointerId); } catch (e) { }
+      const el = els.get(d.id);
+      if (el) { el.classList.remove('dragging'); setLift(el, 0); }
+      if (d.moved && posOf.get(d.id)) animateTo(d.id, d.orig, 1, 'held').then(orderZ);
+    }
+    heldId = null;
+    if (selFrom != null || dests) { selFrom = null; clearDests(); }
+  }
 
   let selFrom = null, heldId = null;   // heldId: the checker just dropped from a drag (it comes down from the hand, no second lift)
   function select(from) {
@@ -2063,6 +2081,7 @@ function createBoard(svg, cb) {
   build();
   return {
     rebuild(b, o) {
+      resetInput();
       if (o) { flip = !!o.flip; humanLight = o.humanLight !== false; showPips = o.pips !== false; if (o.rot != null) rot = o.rot; if (o.slots) slots = o.slots; if (o.compact != null) compact = o.compact === 'slim' ? 'slim' : !!o.compact; mid = o.mid || 0; }
       G.setFrame(compact); G.setSlots(slots, mid);
       if (o && o.px) G.setTextScale(o.px.w / G.W);
@@ -2074,7 +2093,7 @@ function createBoard(svg, cb) {
       layers.arrows.innerHTML = arrowsNow();
       if (o && o.px) size(o.px.w, o.px.h);
     },
-    size,
+    size, resetInput,
     get rot() { return rot; },
     get slots() { return slots; },
     get compact() { return compact; },
@@ -4762,6 +4781,26 @@ const UI = (() => {
 
   /* ---------- board layout ---------- */
   function idleBoard() { board.rebuild([R.startSide(), R.startSide()], { flip: Settings.flip, humanLight: Settings.humanLight, pips: Settings.pips, ...boardLayout() }); board.drawCube({ on: true, value: 1, owner: -1 }); }
+  /* ---------- the page stays put ---------- */
+  function pinPage() {
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    const se = document.scrollingElement; if (se && (se.scrollTop || se.scrollLeft)) { se.scrollTop = 0; se.scrollLeft = 0; }
+  }
+  // iOS keeps a pinch zoom through a rotation; rewriting the viewport tag snaps it back to 1
+  function resetZoom() {
+    const vv = window.visualViewport, m = document.querySelector('meta[name=viewport]');
+    if (!m || !vv || Math.abs(vv.scale - 1) < 0.01) return;
+    const c = m.getAttribute('content');
+    m.setAttribute('content', c.replace(/,?\s*maximum-scale=[^,]*/g, '') + ', maximum-scale=1');
+    setTimeout(() => m.setAttribute('content', c), 60);
+  }
+  // no pinch or double-tap zoom on the game: it only ever pushes the board off the screen
+  function lockZoom() {
+    const stop = (e) => e.preventDefault();
+    ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, stop, { passive: false }));
+    document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) stop(e); }, { passive: false });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (window.visualViewport.scale > 1.01) resetZoom(); });
+  }
   function relayout() {
     if (!board) return;
     const L = boardLayout();
@@ -4809,7 +4848,20 @@ const UI = (() => {
     // Re-lay the board out whenever the screen changes shape (rotation, browser bars, split screen).
     // Phones report rotation in several steps, so check again a little later as well.
     let timers = [];
-    const onResize = () => { timers.forEach(clearTimeout); timers = [0, 120, 350, 800].map(ms => setTimeout(relayout, ms)); };
+    // The page itself never moves: after any resize or rotation, scroll it back to the top-left, undo any zoom,
+    // and lay the board out again a few times while the browser settles on its final size.
+    let lastOrient = isPortrait();
+    const onResize = () => {
+      const o = isPortrait();
+      if (o !== lastOrient) { lastOrient = o; if (board) board.resetInput(); resetZoom(); }
+      pinPage();
+      timers.forEach(clearTimeout);
+      timers = [0, 120, 350, 800, 1500].map(ms => setTimeout(() => { pinPage(); relayout(); }, ms));
+    };
+    window.addEventListener('pageshow', onResize);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) onResize(); });
+    window.addEventListener('scroll', pinPage, { passive: true });
+    lockZoom();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);

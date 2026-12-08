@@ -735,6 +735,26 @@ const UI = (() => {
 
   /* ---------- board layout ---------- */
   function idleBoard() { board.rebuild([R.startSide(), R.startSide()], { flip: Settings.flip, humanLight: Settings.humanLight, pips: Settings.pips, ...boardLayout() }); board.drawCube({ on: true, value: 1, owner: -1 }); }
+  /* ---------- the page stays put ---------- */
+  function pinPage() {
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    const se = document.scrollingElement; if (se && (se.scrollTop || se.scrollLeft)) { se.scrollTop = 0; se.scrollLeft = 0; }
+  }
+  // iOS keeps a pinch zoom through a rotation; rewriting the viewport tag snaps it back to 1
+  function resetZoom() {
+    const vv = window.visualViewport, m = document.querySelector('meta[name=viewport]');
+    if (!m || !vv || Math.abs(vv.scale - 1) < 0.01) return;
+    const c = m.getAttribute('content');
+    m.setAttribute('content', c.replace(/,?\s*maximum-scale=[^,]*/g, '') + ', maximum-scale=1');
+    setTimeout(() => m.setAttribute('content', c), 60);
+  }
+  // no pinch or double-tap zoom on the game: it only ever pushes the board off the screen
+  function lockZoom() {
+    const stop = (e) => e.preventDefault();
+    ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, stop, { passive: false }));
+    document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) stop(e); }, { passive: false });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (window.visualViewport.scale > 1.01) resetZoom(); });
+  }
   function relayout() {
     if (!board) return;
     const L = boardLayout();
@@ -782,7 +802,20 @@ const UI = (() => {
     // Re-lay the board out whenever the screen changes shape (rotation, browser bars, split screen).
     // Phones report rotation in several steps, so check again a little later as well.
     let timers = [];
-    const onResize = () => { timers.forEach(clearTimeout); timers = [0, 120, 350, 800].map(ms => setTimeout(relayout, ms)); };
+    // The page itself never moves: after any resize or rotation, scroll it back to the top-left, undo any zoom,
+    // and lay the board out again a few times while the browser settles on its final size.
+    let lastOrient = isPortrait();
+    const onResize = () => {
+      const o = isPortrait();
+      if (o !== lastOrient) { lastOrient = o; if (board) board.resetInput(); resetZoom(); }
+      pinPage();
+      timers.forEach(clearTimeout);
+      timers = [0, 120, 350, 800, 1500].map(ms => setTimeout(() => { pinPage(); relayout(); }, ms));
+    };
+    window.addEventListener('pageshow', onResize);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) onResize(); });
+    window.addEventListener('scroll', pinPage, { passive: true });
+    lockZoom();
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);

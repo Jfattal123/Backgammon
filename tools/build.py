@@ -16,7 +16,7 @@ svg_icon = ' '.join(open('icons/favicon.svg').read().split())
 icon_link = '<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' + quote(svg_icon, safe=" :/=,'().-") + '">'
 body = shell.replace('<!--ICON-->', icon_link).replace('/*STYLE*/', css).replace('/*SCRIPT*/', js)
 head = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">'
         '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
         '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
         'body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>')
