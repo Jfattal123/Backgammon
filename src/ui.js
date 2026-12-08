@@ -739,6 +739,14 @@ const UI = (() => {
   function pinPage() {
     if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
     const se = document.scrollingElement; if (se && (se.scrollTop || se.scrollLeft)) { se.scrollTop = 0; se.scrollLeft = 0; }
+    // fit the app to what is actually visible, wherever the browser thinks the page is
+    const vv = window.visualViewport, st = document.documentElement.style;
+    const w = vv ? vv.width * vv.scale : window.innerWidth, h = vv ? vv.height * vv.scale : window.innerHeight;
+    const set = (k, v) => { const x = Math.round(v) + 'px'; if (st.getPropertyValue(k) !== x) st.setProperty(k, x); };
+    set('--vv-w', vv && vv.scale > 1.01 ? window.innerWidth : w);
+    set('--vv-h', vv && vv.scale > 1.01 ? window.innerHeight : h);
+    set('--vv-top', vv && vv.scale <= 1.01 ? vv.offsetTop : 0);
+    set('--vv-left', vv && vv.scale <= 1.01 ? vv.offsetLeft : 0);
   }
   // iOS keeps a pinch zoom through a rotation; rewriting the viewport tag snaps it back to 1
   function resetZoom() {
@@ -753,7 +761,11 @@ const UI = (() => {
     const stop = (e) => e.preventDefault();
     ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, stop, { passive: false }));
     document.addEventListener('touchmove', (e) => { if (e.touches && e.touches.length > 1) stop(e); }, { passive: false });
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (window.visualViewport.scale > 1.01) resetZoom(); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => { if (window.visualViewport.scale > 1.01) resetZoom(); pinPage(); });
+      window.visualViewport.addEventListener('scroll', pinPage);
+    }
+    pinPage();
   }
   function relayout() {
     if (!board) return;

@@ -58,12 +58,14 @@
 html, body { height: 100%; }
 /* the page is a fixed sheet: it can't scroll, bounce or drift sideways, so the board stays where it was drawn */
 html { overflow: hidden; overscroll-behavior: none; touch-action: manipulation; }
-body { position: fixed; inset: 0; width: 100%; overscroll-behavior: none; margin: 0; }
+body { overflow: hidden; overscroll-behavior: none; margin: 0; }
 body { background: var(--bg) radial-gradient(120% 85% at 50% 38%, var(--bg-hi) 0%, var(--bg) 78%) no-repeat; color: var(--fg); font-family: var(--font-ui); font-size: 15px; overflow: hidden; -webkit-tap-highlight-color: transparent; }
 button { font: inherit; color: inherit; touch-action: manipulation; }
 .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
-#app { height: 100%; display: flex; flex-direction: column; }
+/* pinned to the part of the screen you can actually see (measured in ui.js): iOS can leave the page offset
+   by the old status-bar height after rotating, and this ignores that */
+#app { position: fixed; left: var(--vv-left, 0px); top: var(--vv-top, 0px); width: var(--vv-w, 100%); height: var(--vv-h, 100%); display: flex; flex-direction: column; }
 
 /* ---------- top bar ---------- */
 .topbar {
@@ -704,3 +706,5 @@ input.txt.code { width: 9ch; text-transform: uppercase; letter-spacing: 3px; fon
 #app.dock .tutor .actions { grid-column: 1; grid-row: auto; justify-content: stretch; margin-top: 4px; }
 #app.dock .tutor .actions .btnx { flex: 1 1 auto; justify-content: center; }
 #app.dock .tutor .tmsg { font-size: 13.5px; }
+/* full-screen layers follow the same visible area as the app */
+.scrim, .review, .sx, .home { inset: auto; left: var(--vv-left, 0px); top: var(--vv-top, 0px); width: var(--vv-w, 100%); height: var(--vv-h, 100%); box-sizing: border-box; }
