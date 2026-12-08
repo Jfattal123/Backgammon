@@ -32,6 +32,7 @@ function boardLayout() {
   const bx = document.querySelector('.boardbox');
   const r = bx ? bx.getBoundingClientRect() : { width: 0, height: 0 };
   const compact = portrait;
+  if (portrait) app.classList.remove('dock');
   // upright phones: room for the control bar under the board, or for the tutor panel while it is open
   const tu = document.getElementById('tutor');
   const reserve = !portrait ? 0 : (tu && !tu.hidden ? tu.offsetHeight + 14 : ACTBAR_SPACE);
@@ -51,10 +52,18 @@ function boardLayout() {
   }
   // phones on their side (short screens): the slim frame, so five checkers sit on a point at full size
   const frame = h < 560 ? 'slim' : false, FW = G.widthOf(frame);
-  const slots = G.bestSlots(w, h, 10, frame);
-  const H = G.heightOf(frame, slots);
-  const k = Math.min(w / FW, h / H);
-  return { rot: 0, compact: frame, slots, mid: 0, px: { w: FW * k, h: H * k } };
+  const fit = (ww) => { const slots = G.bestSlots(ww, h, 10, frame), H = G.heightOf(frame, slots); return { slots, H, k: Math.min(ww / FW, h / H) }; };
+  let L = fit(w), dock = false;
+  // a message (tutor, practice) goes beside the board when there is room, instead of over it:
+  // used when the board would keep at least 85% of its size
+  if (tu && !tu.hidden) {
+    // short screens (phones on their side) have no free strip for it, so they accept a smaller board
+    const P = Math.round(Math.min(320, Math.max(h < 500 ? 190 : 220, w * 0.27)));
+    const D = fit(w - P - 12);
+    if (D.k >= L.k * (h < 500 ? 0.62 : 0.85)) { L = D; dock = true; app.style.setProperty('--dockw', P + 'px'); }
+  }
+  app.classList.toggle('dock', dock);
+  return { rot: 0, compact: frame, slots: L.slots, mid: 0, px: { w: FW * L.k, h: L.H * L.k } };
 }
 const dotStyle = (p) => `background:${(p === 0) === Settings.humanLight ? '#f2efe9' : '#1a1d21'}`;
 

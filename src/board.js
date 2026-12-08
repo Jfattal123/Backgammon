@@ -998,7 +998,15 @@ function createBoard(svg, cb) {
   }
   function setMarked(ids) { marked.forEach(id => mark(id, false)); marked = new Set(ids || []); marked.forEach(id => mark(id, true)); }
 
-  function drawArrows(html) { arrowsHtml = html || ''; layers.arrows.innerHTML = arrowsHtml; }
+  // Arrows are kept as what they show (position, player, moves, colour) and redrawn from that whenever
+  // the board is laid out again: a fixed drawing would point at the old layout after a resize.
+  let arrowSpecs = null;
+  const arrowsNow = () => arrowSpecs ? arrowSpecs.map(([bb, p, pairs, c]) => arrowsSVG(g, bb, p, pairs, c)).join('') : arrowsHtml;
+  function drawArrows(x) {
+    if (Array.isArray(x)) { arrowSpecs = x.map(([bb, p, pairs, c]) => [[bb[0].slice(), bb[1].slice()], p, pairs.slice(), c]); arrowsHtml = ''; }
+    else { arrowSpecs = null; arrowsHtml = x || ''; }
+    layers.arrows.innerHTML = arrowsNow();
+  }
   function arrowsFor(bb, p, pairs, color) { return arrowsSVG(g, bb, p, pairs, color); }
 
   /* ---- input ---- */
@@ -1132,7 +1140,7 @@ function createBoard(svg, cb) {
       drawDice(diceState);
       drawButtons(lastBtns);
       statusTxt.forEach((t, sd) => { if (t) drawStatus(sd, t); });
-      layers.arrows.innerHTML = arrowsHtml;
+      layers.arrows.innerHTML = arrowsNow();
       if (o && o.px) size(o.px.w, o.px.h);
     },
     size,

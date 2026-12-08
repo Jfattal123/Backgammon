@@ -832,7 +832,7 @@ const Game = (() => {
     if (partial.length) await undoAll();
     const b = cur().b;
     const best = rec.an.cands[0].m;
-    board.drawArrows(board.arrowsFor(b, 0, R.toGnubg(rec.subs).slice(0, rec.subs.length * 2), 'amber') + board.arrowsFor(b, 0, best, 'green'));
+    board.drawArrows([[b, 0, R.toGnubg(rec.subs).slice(0, rec.subs.length * 2), 'amber'], [b, 0, best, 'green']]);
   }
   function bestDieFor(from) {
     // bearing off with a larger die: pick the smallest remaining die that bears off legally
@@ -1560,7 +1560,7 @@ const Game = (() => {
       score: [ctx.sMe, ctx.sOpp], games: [{ no: 1, recs: [], startScore: [ctx.sMe, ctx.sOpp], result: null }], over: false, opp: 'bot', oppName: '',
       cur: { b: [me, opp], turn: 0, cube: { value: ctx.cube, owner: ctx.owner === -1 ? -1 : ctx.owner === 1 ? 0 : 1 }, dice: null, opening: false } };
     return new Promise((done) => {
-      drill = { saved, done, pz };
+      drill = { saved, done, pz, start: [me.slice(), opp.slice()] };
       render(true);
       ui.update && ui.update();
       humanRolled(pz.d.slice(), false);
@@ -1588,9 +1588,12 @@ const Game = (() => {
   // show your move (amber) and the best (green) from the start position
   async function drillShowBest(r) {
     if (!drill) return;
-    if (partial.length) await undoAll();
-    const b = cur().b;
-    board.drawArrows(board.arrowsFor(b, 0, r.played, 'amber') + board.arrowsFor(b, 0, r.best, 'green'));
+    // back to the position before your move, with the roll showing, then both moves on it
+    partial = []; rem = [];
+    cur().b = [drill.start[0].slice(), drill.start[1].slice()];
+    render(true);
+    board.drawDice(diceView(drill.pz.d));
+    board.drawArrows([[cur().b, 0, r.played, 'amber'], [cur().b, 0, r.best, 'green']]);
   }
   function endDrill() {
     if (!drill) return;

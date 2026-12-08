@@ -415,7 +415,7 @@ const Stats = (() => {
     return new Promise(resolve => {
       const show = (second) => {
         const t = UI.banner(`<div class="thead">${head}</div>
-          <div class="tmsg">You played <b class="num">${esc(mine)}</b>${isBest ? '' : `; best is <b class="num">${esc(best)}</b>`}. In the game you played <span class="num">${esc(orig)}</span> (${fmtLoss(d.l)}).</div>
+          <div class="tmsg">You played <b class="num">${esc(mine)}</b>${isBest ? '' : `; best is <b class="num">${esc(best)}</b>`}. ${History.samePos(me, opp, res.played, d.pl) ? 'Same as you played in the game.' : `In the game you played <span class="num">${esc(orig)}</span> (${fmtLoss(d.l)}).`}</div>
           <div class="actions">${!isBest && !second ? '<button class="btnx" data-c="show">Show both</button>' : ''}${!ok ? '<button class="btnx" data-c="again">Try again</button>' : ''}<button class="btnx primary" data-c="next">${i + 1 < n ? 'Next position' : 'Finish'}</button><button class="btnx" data-c="stop">Stop</button></div>`);
         t.onclick = async (e) => {
           const b = e.target.closest('button'); if (!b) return;

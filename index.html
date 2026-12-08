@@ -701,6 +701,14 @@ input.txt.code { width: 9ch; text-transform: uppercase; letter-spacing: 3px; fon
 }
 @media (max-height: 500px) and (orientation: landscape) { .hmbig { min-height: 0; } }
 
+/* tutor / practice message docked beside the board (landscape, when there is room) */
+#app.dock .boardbox { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
+#app.dock .tutor { position: static; transform: none; left: auto; top: auto; bottom: auto; width: var(--dockw, 240px); max-height: calc(100% - 8px); overflow-y: auto; box-sizing: border-box; flex: 0 0 auto;
+  grid-template-columns: 1fr; align-content: start; gap: 8px; padding: 14px; animation: barIn .26s var(--out); }
+#app.dock .tutor .actions { grid-column: 1; grid-row: auto; justify-content: stretch; margin-top: 4px; }
+#app.dock .tutor .actions .btnx { flex: 1 1 auto; justify-content: center; }
+#app.dock .tutor .tmsg { font-size: 13.5px; }
+
 </style>
 </head><body>
 <div id="app">
@@ -1921,7 +1929,15 @@ function createBoard(svg, cb) {
   }
   function setMarked(ids) { marked.forEach(id => mark(id, false)); marked = new Set(ids || []); marked.forEach(id => mark(id, true)); }
 
-  function drawArrows(html) { arrowsHtml = html || ''; layers.arrows.innerHTML = arrowsHtml; }
+  // Arrows are kept as what they show (position, player, moves, colour) and redrawn from that whenever
+  // the board is laid out again: a fixed drawing would point at the old layout after a resize.
+  let arrowSpecs = null;
+  const arrowsNow = () => arrowSpecs ? arrowSpecs.map(([bb, p, pairs, c]) => arrowsSVG(g, bb, p, pairs, c)).join('') : arrowsHtml;
+  function drawArrows(x) {
+    if (Array.isArray(x)) { arrowSpecs = x.map(([bb, p, pairs, c]) => [[bb[0].slice(), bb[1].slice()], p, pairs.slice(), c]); arrowsHtml = ''; }
+    else { arrowSpecs = null; arrowsHtml = x || ''; }
+    layers.arrows.innerHTML = arrowsNow();
+  }
   function arrowsFor(bb, p, pairs, color) { return arrowsSVG(g, bb, p, pairs, color); }
 
   /* ---- input ---- */
@@ -2055,7 +2071,7 @@ function createBoard(svg, cb) {
       drawDice(diceState);
       drawButtons(lastBtns);
       statusTxt.forEach((t, sd) => { if (t) drawStatus(sd, t); });
-      layers.arrows.innerHTML = arrowsHtml;
+      layers.arrows.innerHTML = arrowsNow();
       if (o && o.px) size(o.px.w, o.px.h);
     },
     size,
@@ -3161,7 +3177,7 @@ const Game = (() => {
     if (partial.length) await undoAll();
     const b = cur().b;
     const best = rec.an.cands[0].m;
-    board.drawArrows(board.arrowsFor(b, 0, R.toGnubg(rec.subs).slice(0, rec.subs.length * 2), 'amber') + board.arrowsFor(b, 0, best, 'green'));
+    board.drawArrows([[b, 0, R.toGnubg(rec.subs).slice(0, rec.subs.length * 2), 'amber'], [b, 0, best, 'green']]);
   }
   function bestDieFor(from) {
     // bearing off with a larger die: pick the smallest remaining die that bears off legally
@@ -3889,7 +3905,7 @@ const Game = (() => {
       score: [ctx.sMe, ctx.sOpp], games: [{ no: 1, recs: [], startScore: [ctx.sMe, ctx.sOpp], result: null }], over: false, opp: 'bot', oppName: '',
       cur: { b: [me, opp], turn: 0, cube: { value: ctx.cube, owner: ctx.owner === -1 ? -1 : ctx.owner === 1 ? 0 : 1 }, dice: null, opening: false } };
     return new Promise((done) => {
-      drill = { saved, done, pz };
+      drill = { saved, done, pz, start: [me.slice(), opp.slice()] };
       render(true);
       ui.update && ui.update();
       humanRolled(pz.d.slice(), false);
@@ -3917,9 +3933,12 @@ const Game = (() => {
   // show your move (amber) and the best (green) from the start position
   async function drillShowBest(r) {
     if (!drill) return;
-    if (partial.length) await undoAll();
-    const b = cur().b;
-    board.drawArrows(board.arrowsFor(b, 0, r.played, 'amber') + board.arrowsFor(b, 0, r.best, 'green'));
+    // back to the position before your move, with the roll showing, then both moves on it
+    partial = []; rem = [];
+    cur().b = [drill.start[0].slice(), drill.start[1].slice()];
+    render(true);
+    board.drawDice(diceView(drill.pz.d));
+    board.drawArrows([[cur().b, 0, r.played, 'amber'], [cur().b, 0, r.best, 'green']]);
   }
   function endDrill() {
     if (!drill) return;
@@ -4040,6 +4059,7 @@ function boardLayout() {
   const bx = document.querySelector('.boardbox');
   const r = bx ? bx.getBoundingClientRect() : { width: 0, height: 0 };
   const compact = portrait;
+  if (portrait) app.classList.remove('dock');
   // upright phones: room for the control bar under the board, or for the tutor panel while it is open
   const tu = document.getElementById('tutor');
   const reserve = !portrait ? 0 : (tu && !tu.hidden ? tu.offsetHeight + 14 : ACTBAR_SPACE);
@@ -4059,10 +4079,18 @@ function boardLayout() {
   }
   // phones on their side (short screens): the slim frame, so five checkers sit on a point at full size
   const frame = h < 560 ? 'slim' : false, FW = G.widthOf(frame);
-  const slots = G.bestSlots(w, h, 10, frame);
-  const H = G.heightOf(frame, slots);
-  const k = Math.min(w / FW, h / H);
-  return { rot: 0, compact: frame, slots, mid: 0, px: { w: FW * k, h: H * k } };
+  const fit = (ww) => { const slots = G.bestSlots(ww, h, 10, frame), H = G.heightOf(frame, slots); return { slots, H, k: Math.min(ww / FW, h / H) }; };
+  let L = fit(w), dock = false;
+  // a message (tutor, practice) goes beside the board when there is room, instead of over it:
+  // used when the board would keep at least 85% of its size
+  if (tu && !tu.hidden) {
+    // short screens (phones on their side) have no free strip for it, so they accept a smaller board
+    const P = Math.round(Math.min(320, Math.max(h < 500 ? 190 : 220, w * 0.27)));
+    const D = fit(w - P - 12);
+    if (D.k >= L.k * (h < 500 ? 0.62 : 0.85)) { L = D; dock = true; app.style.setProperty('--dockw', P + 'px'); }
+  }
+  app.classList.toggle('dock', dock);
+  return { rot: 0, compact: frame, slots: L.slots, mid: 0, px: { w: FW * L.k, h: L.H * L.k } };
 }
 const dotStyle = (p) => `background:${(p === 0) === Settings.humanLight ? '#f2efe9' : '#1a1d21'}`;
 
@@ -6051,7 +6079,7 @@ const Stats = (() => {
     return new Promise(resolve => {
       const show = (second) => {
         const t = UI.banner(`<div class="thead">${head}</div>
-          <div class="tmsg">You played <b class="num">${esc(mine)}</b>${isBest ? '' : `; best is <b class="num">${esc(best)}</b>`}. In the game you played <span class="num">${esc(orig)}</span> (${fmtLoss(d.l)}).</div>
+          <div class="tmsg">You played <b class="num">${esc(mine)}</b>${isBest ? '' : `; best is <b class="num">${esc(best)}</b>`}. ${History.samePos(me, opp, res.played, d.pl) ? 'Same as you played in the game.' : `In the game you played <span class="num">${esc(orig)}</span> (${fmtLoss(d.l)}).`}</div>
           <div class="actions">${!isBest && !second ? '<button class="btnx" data-c="show">Show both</button>' : ''}${!ok ? '<button class="btnx" data-c="again">Try again</button>' : ''}<button class="btnx primary" data-c="next">${i + 1 < n ? 'Next position' : 'Finish'}</button><button class="btnx" data-c="stop">Stop</button></div>`);
         t.onclick = async (e) => {
           const b = e.target.closest('button'); if (!b) return;

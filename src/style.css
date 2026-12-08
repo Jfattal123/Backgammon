@@ -693,3 +693,11 @@ input.txt.code { width: 9ch; text-transform: uppercase; letter-spacing: 3px; fon
   .hmbig b { font-size: 16px; }
 }
 @media (max-height: 500px) and (orientation: landscape) { .hmbig { min-height: 0; } }
+
+/* tutor / practice message docked beside the board (landscape, when there is room) */
+#app.dock .boardbox { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
+#app.dock .tutor { position: static; transform: none; left: auto; top: auto; bottom: auto; width: var(--dockw, 240px); max-height: calc(100% - 8px); overflow-y: auto; box-sizing: border-box; flex: 0 0 auto;
+  grid-template-columns: 1fr; align-content: start; gap: 8px; padding: 14px; animation: barIn .26s var(--out); }
+#app.dock .tutor .actions { grid-column: 1; grid-row: auto; justify-content: stretch; margin-top: 4px; }
+#app.dock .tutor .actions .btnx { flex: 1 1 auto; justify-content: center; }
+#app.dock .tutor .tmsg { font-size: 13.5px; }
