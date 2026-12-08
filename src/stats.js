@@ -71,11 +71,27 @@ const Stats = (() => {
     if (F.cube === 'off' && g.cube) return false;
     return true;
   }
+  // back-links for the screen only: not enumerable, so they never reach a backup or the database
+  function decOf(gs) {
+    const out = [];
+    for (const g of gs) g.dec.forEach((d, i) => { Object.defineProperty(d, '_g', { value: g, configurable: true, writable: true }); Object.defineProperty(d, '_i', { value: i, configurable: true, writable: true }); out.push(d); });
+    return out;
+  }
   function select() {
     games = all.filter(pass).sort((a, b) => a.t - b.t);
-    dec = [];
-    // back-links for the screen only: not enumerable, so they never reach a backup or the database
-    for (const g of games) g.dec.forEach((d, i) => { Object.defineProperty(d, '_g', { value: g, configurable: true, writable: true }); Object.defineProperty(d, '_i', { value: i, configurable: true, writable: true }); dec.push(d); });
+    dec = decOf(games);
+  }
+  // for the home screen: last 30 days (or all time if nothing that recent), and practice counts over everything
+  async function summary() {
+    await History.backfill().catch(() => 0);
+    const gs = [...(await History.all()).values()].sort((a, b) => a.t - b.t);
+    const recent = gs.filter(g => g.t >= Date.now() - 30 * 864e5), use = recent.length ? recent : gs;
+    let l = 0, n = 0, won = 0;
+    for (const g of use) { l += g.me.lc + g.me.lu; n += g.me.nc + g.me.nu; if (g.res.w === 0) won++; }
+    const sp = gs.slice(-20).map(g => { const k = g.me.nc + g.me.nu; return k ? pr(g.me.lc + g.me.lu, k) : null; }).filter(x => x != null);
+    const now = Date.now(); let pool = 0, due = 0;
+    for (const g of gs) for (const d of g.dec) if (practicable(d)) { pool++; if (!d.tr || d.tr.due <= now) due++; }
+    return { total: gs.length, n: use.length, period: recent.length ? '30' : 'all', won, pr: pr(l, n), spark: sp, pool, due };
   }
 
   /* ---------- open / close ---------- */
@@ -347,17 +363,20 @@ const Stats = (() => {
   }
 
   /* ---------- practice ---------- */
-  function practicePool(id) {
-    let ds = dec.filter(d => d.k === 'm' && d.l >= MIST && d.b && d.be && d.be.length);
+  const practicable = (d) => d.k === 'm' && d.l >= MIST && d.b && d.be && d.be.length;
+  function practicePool(id, src) {
+    let ds = (src || dec).filter(practicable);
     if (id) { const g = groupById(id); const set = new Set(g ? g.ds : []); ds = ds.filter(d => set.has(d)); }
     return ds;
   }
   const BOX_DAYS = [0, 1, 3, 7, 21];
   let run = null;
-  async function practice(id) {
+  async function practice(id, opts = {}) {
     if (Game.M && Game.M.opp === 'friend' && !Game.M.over) { UI.toast('Finish your game with your friend first'); return; }
     const now = Date.now();
-    const pool = practicePool(id);
+    let src = null;
+    if (opts.all) { all = [...(await History.all()).values()]; src = decOf(all.slice().sort((a, b) => a.t - b.t)); }
+    const pool = practicePool(id, src);
     if (!pool.length) { UI.toast('No mistakes to practise here yet'); return; }
     const due = pool.filter(d => !d.tr || d.tr.due <= now).sort((a, b) => b.l - a.l);
     const later = pool.filter(d => d.tr && d.tr.due > now).sort((a, b) => a.tr.due - b.tr.due);
@@ -372,7 +391,7 @@ const Stats = (() => {
       if (r === 'again') continue;
       run.i++;
     }
-    if (run && !run.stop) summary();
+    if (run && !run.stop) practiceDone();
   }
   async function puzzle(d, i, n, label) {
     const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
@@ -409,7 +428,7 @@ const Stats = (() => {
       show(false);
     });
   }
-  function summary() {
+  function practiceDone() {
     const r = run; run = null;
     const card = UI.openCard(`<h2>Practice done</h2><p class="sub">You found a good play (losing less than ${MIST.toFixed(2)}) in <b>${r.good} of ${r.done}</b> position${r.done === 1 ? '' : 's'}.</p>
       <p class="muted small">Positions you got right come back after longer and longer gaps (1, 3, 7, then 21 days). Ones you missed come back next time.</p>
@@ -462,5 +481,5 @@ const Stats = (() => {
     };
   }
 
-  return { open, close, isOpen, practice, stopPractice };
+  return { open, close, isOpen, practice, stopPractice, summary };
 })();

@@ -7,6 +7,7 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   flag: '<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>',
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 9.5V20h5v-6h4v6h5V9.5"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   logo: '<svg viewBox="0 0 24 24" fill="none"><path d="M3 3.5h8L7 15z" fill="currentColor" opacity=".35"/><path d="M13 3.5h8l-4 11.5z" fill="currentColor" opacity=".35"/><circle cx="7" cy="18.5" r="3.6" fill="currentColor"/><circle cx="17" cy="18.5" r="3.6" stroke="currentColor" stroke-width="1.8"/></svg>'
@@ -207,16 +208,14 @@ const UI = (() => {
     return `Stops you after ${what}, and lets you think again or see the right play.`;
   }
   let setupTutor = null;
-  function showSetup() {
+  const showSetup = () => showHome();
+  function newMatchCard(opp) {
     setupTutor = Settings.tutorLevel || 'any';
-    const saved = Store.get('current', null);
-    const canResume = saved && !saved.over && !saved.friendLeft && saved.cur && (!Game.M || Game.M.id !== saved.id || Game.M.over);
-    const hist = Store.get('history', []).slice(0, 4);
     const st = setupState;
+    if (opp) st.opp = opp;
     const html = `
       <h2>New match</h2>
       <div class="field"><span class="lab">Play against</span>${seg('sOpp', [['bot', 'The computer'], ['friend', 'A friend']], st.opp || 'bot')}</div>
-      ${canResume ? `<button class="histitem" id="resume" type="button"><span class="grow"><span><b>Continue your match</b></span><span>${saved.matchTo ? saved.matchTo + '-point match' : 'Single game'} · You ${saved.score[0]} – ${saved.score[1]} ${esc(saved.opp === 'friend' ? (saved.oppName || 'Friend') : 'Bot')}</span></span><span class="chip plain">Resume</span></button>` : ''}
       <div class="field"><span class="lab">Format</span>${seg('sFormat', [['match', 'Match'], ['single', 'Single game']], st.format)}</div>
       <div class="field" id="lenField" ${st.format === 'single' ? 'hidden' : ''}><span class="lab">Match length</span>
         <div class="row"><div class="stepper"><button type="button" id="lenDn" aria-label="Shorter">−</button><output id="lenOut">${st.len} pts</output><button type="button" id="lenUp" aria-label="Longer">+</button></div></div></div>
@@ -238,9 +237,8 @@ const UI = (() => {
         <span class="lab">Have a code?</span>
         <div class="row"><input class="sel txt code" id="fCode" maxlength="6" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" spellcheck="false"><button class="btnx" id="fJoin" type="button">Join game</button></div>
         <small id="fNote" style="color:var(--muted);line-height:1.45"></small>
-      </div>
-      ${hist.length ? `<div class="hr"></div><div class="field"><span class="lab">Recent</span><div class="list">${hist.map(h => histItem(h)).join('')}</div></div>` : ''}`;
-    const s = openCard(html, { dismiss: !!(Game.M && !Game.M.over) });
+      </div>`;
+    const s = openCard(html);
     const card = s.querySelector('.card');
     const showOpp = () => {
       const fr = (st.opp || 'bot') === 'friend';
@@ -271,10 +269,73 @@ const UI = (() => {
       if (Game.M && Game.M.opp === 'friend') Game.leaveFriend();
       Game.newMatch({ mode: st.mode, matchTo: st.format === 'single' ? 0 : st.len, cubeOn: st.cube, jacoby: st.format === 'single' && st.cube && st.jacoby, level: Settings.level, tutorLevel: setupTutor });
     };
-    if (canResume) $('#resume').onclick = () => { closeCard(); Game.resume(saved); };
-    card.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => { const h = Store.get('history', []).find(x => x.id === b.dataset.hist); if (h) { closeCard(); Review.open(h); } });
     if (!Engine.info) Engine.ready.then(() => { const e = $('#engLine'); if (e) e.innerHTML = engineLine(); }).catch(err => { const e = $('#engLine'); if (e) e.innerHTML = `<span class="chip blunder">Engine failed to load</span>`; });
   }
+  /* ---------- home ---------- */
+  const homeOpen = () => { const h = $('#home'); return !!(h && !h.hidden); };
+  function hideHome() { const h = $('#home'); if (h) h.hidden = true; }
+  function spark(xs) {
+    if (xs.length < 2) return '';
+    const W = 220, H = 48, max = Math.max(10, ...xs), min = 0;
+    const X = (i) => 3 + i * (W - 6) / (xs.length - 1), Y = (v) => H - 4 - (v - min) / (max - min) * (H - 8);
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${xs.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join('')}"/><circle cx="${X(xs.length - 1)}" cy="${Y(xs[xs.length - 1])}" r="3.5"/></svg>`;
+  }
+  async function showHome() {
+    closeCard(true); closeMenu();
+    if (Stats.isOpen()) Stats.close();
+    if (!$('#review').hidden) Review.close();
+    let h = $('#home');
+    if (!h) { h = document.createElement('div'); h.id = 'home'; h.className = 'home'; document.body.appendChild(h); }
+    h.hidden = false;
+    const M = Game.M, saved = Store.get('current', null);
+    const live = M && !M.over && M.mode !== 'drill' && Game.phase !== 'over' && !M.friendLeft;
+    const cont = live ? M : (saved && !saved.over && !saved.friendLeft && saved.cur ? saved : null);
+    const st = setupState, lv = LEVELS.find(l => l.v === Settings.level);
+    const hist = Store.get('history', []).slice(0, 5);
+    const who = (m) => m.opp === 'friend' ? (m.oppName || 'Friend') : (LEVELS.find(l => l.v === m.level)?.name || 'Bot');
+    h.innerHTML = `<div class="hm">
+      <header class="hmh"><span class="hmlogo">${ICON.logo}</span><h1>Prime <span>Backgammon</span></h1><div class="spacer"></div>
+        <button class="iconbtn" id="hmSettings" type="button" aria-label="Settings">${ICON.gear}</button></header>
+      ${cont ? `<button class="hmcont" id="resume" type="button"><span class="grow"><span class="k">${live ? 'Your game' : 'Unfinished match'}</span>
+        <b>${cont.matchTo ? cont.matchTo + '-point match' : 'Single game'} vs ${esc(who(cont))}</b>
+        <span class="sc num">You ${cont.score[0]} – ${cont.score[1]}</span></span><span class="go">Continue ${ICON.back}</span></button>` : ''}
+      <div class="hmplay">
+        <button class="hmbig" id="hmBot" type="button"><svg class="pts" viewBox="0 0 120 70" preserveAspectRatio="none" aria-hidden="true">${[0,1,2,3,4,5].map(i => `<path d="M${i * 20} 0h20l-10 70z" fill="${i % 2 ? 'var(--pt-b)' : 'var(--pt-a)'}"/>`).join('')}</svg><span class="ic">${ICON.logo}</span><b>Play the computer</b><span>${esc(lv ? lv.name : '')} · ${st.format === 'single' ? 'single game' : st.len + '-point match'}${st.mode === 'tutor' ? ' · tutor' : ''}</span></button>
+        <button class="hmbig" id="hmFriend" type="button"><span class="ic">${ICON.share}</span><b>Play a friend</b><span>Make a code or join one</span></button>
+      </div>
+      <div class="hmgrid">
+        <section class="hmc" id="hmProg"><h2>Your stats</h2><p class="muted"><span class="spin"></span></p></section>
+        <section class="hmc" id="hmPrac"><h2>Practice</h2><p class="muted"><span class="spin"></span></p></section>
+      </div>
+      ${hist.length ? `<section class="hmc"><h2>Recent matches</h2><div class="list">${hist.map(x => histItem(x)).join('')}</div></section>` : ''}
+    </div>`;
+    $('#hmSettings').onclick = () => showSettings();
+    $('#hmBot').onclick = () => newMatchCard('bot');
+    $('#hmFriend').onclick = () => newMatchCard('friend');
+    if (cont) $('#resume').onclick = () => { Sound.unlock(); if (live) hideHome(); else Game.resume(saved); };
+    h.querySelectorAll('[data-hist]').forEach(b => b.onclick = () => { const x = Store.get('history', []).find(y => y.id === b.dataset.hist); if (x) Review.open(x); });
+    const sum = await Stats.summary().catch(() => null);
+    const pg = $('#hmProg'), pc = $('#hmPrac');
+    if (!pg || !pc || h.hidden) return;
+    if (!sum || !sum.total) {
+      pg.innerHTML = `<h2>Your stats</h2><p class="muted">Finish a game and your results, error rate and luck start building up here, along with where you lose the most.</p>`;
+      pc.innerHTML = `<h2>Practice</h2><p class="muted">Your mistakes come back here as puzzles: your real position and roll, graded by the engine.</p>`;
+      return;
+    }
+    const per = sum.period === '30' ? 'Last 30 days' : 'All time';
+    pg.innerHTML = `<h2>Your stats <span class="per">${per}</span></h2>
+      <div class="hmnums"><div><b class="num">${sum.n}</b><span>game${sum.n === 1 ? '' : 's'}</span></div><div><b class="num">${sum.won}</b><span>won</span></div><div><b class="num">${sum.pr == null ? '–' : sum.pr.toFixed(1)}</b><span>PR</span></div></div>
+      ${sum.spark.length >= 2 ? `<div class="hmspark">${spark(sum.spark)}<span class="muted">PR, last ${sum.spark.length} games</span></div>` : ''}
+      <button class="btnx" id="hmStats" type="button">${ICON.chart}See all your stats</button>`;
+    pc.innerHTML = `<h2>Practice</h2>
+      ${sum.pool ? `<div class="hmnums"><div><b class="num">${sum.due}</b><span>ready now</span></div><div><b class="num">${sum.pool}</b><span>mistakes saved</span></div></div>
+        <p class="muted small">Replay your own mistakes on the board. The engine grades each answer.</p>
+        <button class="btnx ${sum.due ? 'primary' : ''}" id="hmPractice" type="button">${sum.due ? `Practise ${Math.min(10, sum.due)} position${Math.min(10, sum.due) === 1 ? '' : 's'}` : 'Practise anyway'}</button>`
+      : `<p class="muted">No mistakes to practise yet. Every move that loses 0.04 or more lands here.</p>`}`;
+    $('#hmStats').onclick = () => Stats.open();
+    const pb = $('#hmPractice'); if (pb) pb.onclick = () => Stats.practice(null, { all: true });
+  }
+
   /* ---------- friend games ---------- */
   // Plain-English reason for a friend-play failure, with the technical code for diagnosis
   function friendError(e) {
@@ -358,7 +419,7 @@ const UI = (() => {
     const m = document.createElement('div');
     m.className = 'menu'; m.id = 'menu'; m.setAttribute('role', 'menu');
     const live = Game.M && !Game.M.over && Game.phase !== 'over' && !Game.inDrill;
-    m.innerHTML = `${Game.inDrill ? `<button role="menuitem" data-a="enddrill">${ICON.close}Stop practising</button>` : ''}<button role="menuitem" data-a="new">${ICON.plus}New match</button>
+    m.innerHTML = `${Game.inDrill ? `<button role="menuitem" data-a="enddrill">${ICON.close}Stop practising</button>` : ''}<button role="menuitem" data-a="home">${ICON.home}Home</button><button role="menuitem" data-a="new">${ICON.plus}New match</button>
       ${Game.M && Game.M.over ? `<button role="menuitem" data-a="rematch">${ICON.plus}Rematch${Game.rematchAsked ? ' <span class="chip plain">asked</span>' : ''}</button>` : ''}
       ${live ? `<button role="menuitem" data-a="resign">${ICON.flag}Resign…</button>` : ''}
       <div class="sep"></div>
@@ -370,7 +431,8 @@ const UI = (() => {
     m.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       closeMenu();
-      if (b.dataset.a === 'new') showSetup();
+      if (b.dataset.a === 'new') newMatchCard();
+      if (b.dataset.a === 'home') showHome();
       if (b.dataset.a === 'rematch') { if (!$('#review').hidden) Review.close(); rematch(); }
       if (b.dataset.a === 'resign') showResign();
       if (b.dataset.a === 'settings') showSettings();
@@ -592,7 +654,7 @@ const UI = (() => {
         ${matchOver ? '<button class="btnx" id="goNew">New match</button>' : ''}
         <button class="btnx primary" id="goNext" autofocus>${matchOver ? 'Rematch' : 'Next game'}</button></div>`, { dismiss: false });
     $('#goReview').onclick = () => { closeCard(); Review.open(M, matchOver && M.matchTo ? 'all' : M.games.length - 1, true); };
-    if (matchOver) $('#goNew').onclick = () => { closeCard(); showSetup(); };
+    if (matchOver) $('#goNew').onclick = () => { closeCard(); newMatchCard(); };
     $('#goNext').onclick = () => { if (matchOver) rematch(); else { closeCard(); Game.nextGame(); } };
     if (matchOver && Game.rematchAsked) rematchUI('asked');
     // finish pending analyses for this game
@@ -678,6 +740,8 @@ const UI = (() => {
     $('#btnMenu').innerHTML = ICON.menu;
     $('#btnReview').innerHTML = ICON.chart + '<span class="lt">Review</span>';
     $('.brand').insertAdjacentHTML('afterbegin', ICON.logo);
+    $('.brand').setAttribute('role', 'button'); $('.brand').tabIndex = 0; $('.brand').title = 'Home';
+    $('.brand').onclick = () => showHome();
     $('#btnMenu').onclick = (e) => showMenu(e.currentTarget);
     $('#btnReview').onclick = () => { if (Game.inDrill) { Stats.open(); return; } if (Game.M && Game.M.opp === 'friend' && !Game.M.over && Game.phase !== 'over' && !Game.M.friendLeft) { toast('Analysis opens when the game ends'); return; } if (Game.M) Review.open(Game.M, Game.M.games.length > 1 ? 'all' : 0); else { const h = Store.get('history', [])[0]; if (h) Review.open(h); else toast('Play a game first'); } };
     board = createBoard($('#board'), {
@@ -695,9 +759,9 @@ const UI = (() => {
       sound: (k, p) => Sound.play(k, p)
     });
     Sound.on = Settings.sound;
-    Game.attach(board, { update, toast, showSetup, tutorMove, tutorCube, botResigns, gameOver, rematch: rematchUI, clearTransient: () => { hideBanner(); closeMenu(); }, friendLeft });
+    Game.attach(board, { update, toast, showSetup, hideHome, tutorMove, tutorCube, botResigns, gameOver, rematch: rematchUI, clearTransient: () => { hideBanner(); closeMenu(); }, friendLeft });
     document.addEventListener('keydown', (e) => {
-      if ($('#scrim') || !$('#review').hidden || $('#menu') || Stats.isOpen()) { if (e.key === 'Escape') { closeMenu(); if (!$('#review').hidden) Review.back(); else if (!$('#scrim') && Stats.isOpen()) Stats.close(); } return; }
+      if ($('#scrim') || !$('#review').hidden || $('#menu') || Stats.isOpen() || homeOpen()) { if (e.key === 'Escape') { closeMenu(); if (!$('#review').hidden) Review.back(); else if (!$('#scrim') && Stats.isOpen()) Stats.close(); } return; }
       if (!$('#tutor').hidden) return;
       Game.key(e);
     });
@@ -781,5 +845,5 @@ const UI = (() => {
     const g = M.games[M.games.length - 1];
     if (g && g.result) gameOver(g, M, true);
   }
-  return { init, toast, update, showSetup, closeCard, renderBar, placeMenu, afterReview, banner, hideBanner, openCard, chipFor, relayout: () => relayout() };
+  return { init, toast, update, showSetup, showHome, hideHome, newMatchCard, closeCard, renderBar, placeMenu, afterReview, banner, hideBanner, openCard, chipFor, relayout: () => relayout() };
 })();

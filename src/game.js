@@ -394,6 +394,7 @@ const Game = (() => {
   /* ---------- match lifecycle ---------- */
   function newMatch(opts) {
     epoch++;
+    ui.hideHome && ui.hideHome();
     if (drill) { const d = drill; drill = null; d.done(null); }
     M = {
       id: 'm' + Date.now().toString(36), created: Date.now(), mode: opts.mode, matchTo: opts.matchTo, cubeOn: opts.cubeOn,
@@ -1509,6 +1510,7 @@ const Game = (() => {
 
   /* ---------- resume ---------- */
   async function resume(saved) {
+    ui.hideHome && ui.hideHome();
     epoch++;
     resetTurnState();
     M = saved;
@@ -1550,6 +1552,7 @@ const Game = (() => {
     if (M && M.opp === 'friend' && !M.over && !(drill)) { ui.toast && ui.toast('Finish your game with your friend first'); return null; }
     epoch++;
     resetTurnState();
+    ui.hideHome && ui.hideHome();
     const saved = drill ? drill.saved : M;
     const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25));
     const ctx = History.ctxX(pz.c);
