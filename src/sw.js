@@ -2,14 +2,24 @@
    The page (index.html) is fetched fresh when there's a connection and served from the cache when not;
    everything else (engine, nets, scripts, icons) comes from the cache, refreshed whenever a new version ships. */
 const VERSION = '__VERSION__';
-const CACHE = 'prime-' + VERSION, FONTS = 'prime-fonts';
+// The engine (about 10 MB) hardly ever changes, so it has a cache of its own, named after its contents:
+// an update to the app downloads only the app (under 1 MB) and keeps the engine that's already here.
+const CACHE = 'prime-' + VERSION, ENGINE = 'prime-engine-__ENGINE__', FONTS = 'prime-fonts';
 const PRECACHE = __PRECACHE__;
+const PRECACHE_ENGINE = __PRECACHE_ENGINE__;
+const fresh = (u) => new Request(u, { cache: 'reload' });
+async function addEngine() {
+  const c = await caches.open(ENGINE);
+  const have = await Promise.all(PRECACHE_ENGINE.map(u => c.match(u)));
+  const need = PRECACHE_ENGINE.filter((u, i) => !have[i]);
+  if (need.length) await c.addAll(need.map(fresh));
+}
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(PRECACHE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([caches.open(CACHE).then(c => c.addAll(PRECACHE.map(fresh))), addEngine()]).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('prime-') && k !== CACHE && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('prime-') && k !== CACHE && k !== ENGINE && k !== FONTS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 function timeout(ms) { return new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms)); }

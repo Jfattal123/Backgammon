@@ -241,7 +241,8 @@ const Sound = (() => {
 /* ===================== STORAGE ===================== */
 const Store = {
   get(k, d) { try { const v = localStorage.getItem('prime.v1.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('prime.v1.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  set(k, v) { return this.setRaw(k, JSON.stringify(v)); },
+  setRaw(k, text) { try { localStorage.setItem('prime.v1.' + k, text); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('prime.v1.' + k); } catch (e) { } }
 };
 
@@ -311,11 +312,27 @@ const Game = (() => {
     try {
       M.savedAt = Date.now();
       // while your friend's moves are being shown live, the saved board stays at the start of their turn
-      const c = M.cur, keep = c && liveBase ? c.b : null;
-      if (keep) c.b = liveBase;
-      Store.set('current', M);
+      // (and likewise at the start of your own turn if you're part-way through a move)
+      const c = M.cur, base = liveBase || (partial.length ? partial[0].snap : null), keep = c && base ? c.b : null;
+      if (keep) c.b = base;
+      lastSave = JSON.stringify(M);
       if (keep) c.b = keep;
+      Store.setRaw('current', lastSave);
     } catch (e) { }
+  }
+  // The last save is always a point the game can restart from. Analysis that finishes later is added to that
+  // save, rather than saving whatever the board happens to look like mid-turn.
+  let lastSave = null;
+  function savedCopy() { try { const m = lastSave && JSON.parse(lastSave); return m && M && m.id === M.id ? m : null; } catch (e) { return null; } }
+  function saveAnalysis() {
+    if (!M || M.over || M.mode === 'drill') return;
+    const m = savedCopy(); if (!m) return;
+    m.games.forEach((g, i) => g.recs.forEach((r, j) => {
+      const x = M.games[i] && M.games[i].recs[j]; if (!x || x.k !== r.k || x.p !== r.p) return;
+      for (const k of ['an', 'alv', 'luck', 'mwcK', 'loss', 'counted']) if (x[k] !== undefined) r[k] = x[k];
+    }));
+    lastSave = JSON.stringify(m);
+    Store.setRaw('current', lastSave);
   }
 
   /* ---------- analysis ---------- */
@@ -326,14 +343,14 @@ const Game = (() => {
     return keep.map(m => ({ m: m.move, eq: +m.eq.toFixed(5), pr: m.probs.map(x => +x.toFixed(4)), ply: m.ply, i: m.i }));
   }
   // fg = someone is waiting for this (tutor): use the play pool; otherwise background engine
-  async function analyseMove(rec, precomputed, fg) {
+  async function analyseMove(rec, precomputed, fg, lvl = aLevel()) {
     const me = rec.b[rec.p], opp = rec.b[1 - rec.p];
     try {
       if (rec.forcedNone) { rec.an = { cands: [], played: -1, loss: 0, total: 0 }; }
       else {
         const played = R.toGnubg(rec.subs);
-        const res = precomputed || (fg ? await Play.moves(opp, me, rec.dice[0], rec.dice[1], rec.ctx, aLevel(), played)
-          : await Engine.call('moves', opp, me, rec.dice[0], rec.dice[1], rec.ctx, aLevel(), played));
+        const res = precomputed || (fg ? await Play.moves(opp, me, rec.dice[0], rec.dice[1], rec.ctx, lvl, played)
+          : await Engine.call('moves', opp, me, rec.dice[0], rec.dice[1], rec.ctx, lvl, played));
         let pi = precomputed ? (precomputed.played >= 0 ? precomputed.played : 0) : res.played;
         if (pi < 0) pi = 0;
         // best = highest eq among full-ply moves
@@ -341,12 +358,12 @@ const Game = (() => {
         for (const m of res.moves) if (m.ply >= best.ply && m.eq > best.eq) best = m;
         const loss = Math.max(0, best.eq - res.moves[pi].eq);
         rec.an = { cands: compactMoves(res, pi), played: pi, loss: +loss.toFixed(5), total: res.total };
-        rec.alv = aLevel();
+        rec.alv = lvl;
       }
       if (rec.luck == null) {
         const L = await Engine.call('luck', opp, me, rec.dice[0], rec.dice[1], rec.ctx);
         rec.luck = +L.luck.toFixed(5);
-        if (M.matchTo) {
+        if (rec.ctx.matchTo) {
           const hi = await Engine.call('eq2mwc', 1, rec.ctx), lo = await Engine.call('eq2mwc', -1, rec.ctx);
           rec.mwcK = +((hi - lo) / 2).toFixed(5);
         }
@@ -382,10 +399,10 @@ const Game = (() => {
     return (fg ? Play : Engine).call('cube', b[1 - doubler], b[doubler], ctx, aLevel());
   }
   // (analysis level follows the bot's level, so the bot's own cube decisions use it too)
-  async function ensureAnalysis(rec) {
-    if (rec.k === 'move' && (!rec.an || rec.luck == null)) await analyseMove(rec);
+  async function ensureAnalysis(rec, lvl = aLevel()) {
+    if (rec.k === 'move' && (!rec.an || rec.luck == null)) await analyseMove(rec, null, false, lvl);
     else if ((rec.k === 'cube' || rec.k === 'take') && !rec.an) {
-      const a = await Engine.call('cube', rec.b[1 - rec.doubler], rec.b[rec.doubler], rec.ctx, aLevel());
+      const a = await Engine.call('cube', rec.b[1 - rec.doubler], rec.b[rec.doubler], rec.ctx, lvl);
       await analyseCube(rec, a);
     }
     return rec;
@@ -516,6 +533,7 @@ const Game = (() => {
     // the larger die always comes first; tapping the dice swaps them for this roll only
     order = dice[0] >= dice[1] ? [0, 1] : [1, 0];
     partial = []; rem = R.diceList(dice[0], dice[1]); pendingTaps = [];
+    save();   // the roll counts from the moment it's rolled
     const { me, opp } = sides(0);
     turnInfo = R.turnInfo(me, opp, dice[0], dice[1]);
     pendingRecord = { k: 'move', p: 0, dice: dice.slice(), b: clone(c.b), ctx: ctxFor(0), subs: [] };
@@ -809,6 +827,7 @@ const Game = (() => {
     board.drawDice(null);
     turnInfo = null; partial = [];
     if (checkWin(0)) return;
+    cur().turn = 1;   // it's their turn from here, also if the app is closed and reopened
     save();
     await sleep(120);
     if (stale(ep)) return;
@@ -1050,6 +1069,7 @@ const Game = (() => {
     phase = 'botTurn';
     const c = cur();
     c.turn = 1; c.dice = dice;
+    save();   // the bot's roll is fixed now: reopening the app plays this same roll
     ui.update && ui.update();
     const bv = { p: 1, vals: dice[0] === dice[1] ? [dice[0], dice[0], dice[0], dice[0]] : dice.slice(), used: [false, false, false, false], order: [0, 1] };
     if (!opening && R.turnInfo(c.b[1], c.b[0], dice[0], dice[1]).maxTotal === 0) {
@@ -1064,7 +1084,7 @@ const Game = (() => {
       const rec = { k: 'move', p: 1, dice: dice.slice(), b: clone(c.b), ctx: ctxFor(1), subs: [], forcedNone: true };
       analyseMove(rec);
       game().recs.push(rec);
-      c.dice = null;
+      c.dice = null; c.turn = 0;
       save();
       return humanPreRoll();
     }
@@ -1118,6 +1138,7 @@ const Game = (() => {
     c.dice = null;
     board.drawDice(null);
     if (checkWin(1)) return;
+    c.turn = 0;
     save();
     humanPreRoll();
   }
@@ -1275,7 +1296,7 @@ const Game = (() => {
     mirror.done();
     analyseMove(rec);
     game().recs.push(rec);
-    c.dice = null;
+    c.dice = null; c.turn = 0;   // their move is in: your turn
     save();
     await sleep(90);
     if (stale(ep)) return;
@@ -1379,11 +1400,12 @@ const Game = (() => {
     if (M.matchTo && M.score[winner] >= M.matchTo) { M.over = true; M.winner = winner; }
     if (!M.matchTo) { M.over = true; M.winner = winner; }
     save();
+    if (M.over) archive();   // into the saved matches straight away, in case the app is closed now
     ui.update && ui.update();
     await sleep(350);
     Sound.play(winner === 0 ? (M.over && M.matchTo ? 'matchwin' : 'win') : 'lose');
     ui.gameOver && ui.gameOver(g, M);
-    if (M.over) { archive(); if (friend()) rematchListen(M); }
+    if (M.over && friend()) rematchListen(M);
   }
   /* ---------- rematch: same settings again (and the same friend, over the same connection) ---------- */
   let rm = null;   // { M, mine, theirs } for the finished friend match
@@ -1514,10 +1536,29 @@ const Game = (() => {
     epoch++;
     resetTurnState();
     M = saved;
+    const c = cur();
+    if (!M.over) {
+      lastSave = JSON.stringify(M);
+      // saves from before turn 1 was recorded at your Done: your move was in, so it's their turn
+      const rs = (game() || {}).recs || [], lr = rs[rs.length - 1];
+      if (c && c.turn === 0 && !c.dice && !c.offer && lr && lr.k === 'move' && lr.p === 0) c.turn = 1;
+    }
     render(true);
     ui.update && ui.update();
-    const c = cur();
     if (M.over) return;
+    // closed in the moment after a last checker came off: finish the game off
+    if (c && !(game() && game().result)) for (const p of [0, 1]) if (R.off(c.b[p]) >= 15) {
+      if (friend()) { try { await Net.resume(M.net, netHooks()); M.net = Net.state; } catch (e) { } }
+      checkWin(p); return;
+    }
+    // closed between games: this game is already scored, so show its result again with Next game
+    const last = game();
+    if (last && last.result) {
+      phase = 'over';
+      if (friend()) { try { await Net.resume(M.net, netHooks()); M.net = Net.state; } catch (e) { ui.toast && ui.toast('Can’t reconnect to your friend here'); } }
+      ui.gameOver && ui.gameOver(last, M, true);
+      return;
+    }
     if (friend()) {
       try { await Net.resume(M.net, netHooks()); M.net = Net.state; }
       catch (e) { ui.toast && ui.toast('Can’t reconnect to your friend here'); return; }
@@ -1542,7 +1583,7 @@ const Game = (() => {
     if (c.opening || c.turn === -1) return openingRoll();
     c.offer = null;
     if (c.turn === 0) { if (c.dice) return humanRolled(c.dice, true); return humanPreRoll(); }
-    return botTurn();
+    return c.dice ? botPlay(c.dice, false) : botTurn();
   }
 
   /* ---------- stats ---------- */
@@ -1553,7 +1594,7 @@ const Game = (() => {
     epoch++;
     resetTurnState();
     ui.hideHome && ui.hideHome();
-    const saved = drill ? drill.saved : M;
+    const saved = drill ? drill.saved : (M && !M.over && savedCopy()) || M;
     const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25));
     const ctx = History.ctxX(pz.c);
     M = { id: 'drill', mode: 'drill', drillCtx: ctx, drillInfo: pz.info || '', matchTo: ctx.matchTo, cubeOn: false, level: Math.max(5, pz.lv || aLevel()),
@@ -1565,6 +1606,28 @@ const Game = (() => {
       ui.update && ui.update();
       humanRolled(pz.d.slice(), false);
     });
+  }
+  // A cube decision from your history, shown on the board. The screen that asks (Stats) shows the choices.
+  function startCubeDrill(pz) {
+    if (M && M.opp === 'friend' && !M.over && !drill) { ui.toast && ui.toast('Finish your game with your friend first'); return false; }
+    epoch++;
+    resetTurnState();
+    ui.hideHome && ui.hideHome();
+    const saved = drill ? drill.saved : (M && !M.over && savedCopy()) || M;
+    const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25)), ctx = History.ctxX(pz.c);
+    const mine = pz.r === 'd';   // you're deciding whether to double; otherwise they have doubled you
+    const score = mine ? [ctx.sMe, ctx.sOpp] : [ctx.sOpp, ctx.sMe];
+    const owner = ctx.owner === -1 ? -1 : (ctx.owner === 1) === mine ? 0 : 1;
+    M = { id: 'drill', mode: 'drill', drillCtx: ctx, drillInfo: pz.info || '', matchTo: ctx.matchTo, cubeOn: true, level: Math.max(5, aLevel()),
+      score, games: [{ no: 1, recs: [], startScore: score.slice(), result: null }], over: false, opp: 'bot', oppName: '',
+      cur: { b: [me, opp], turn: mine ? 0 : 1, cube: { value: ctx.cube, owner }, dice: null, opening: false } };
+    drill = { saved, done: () => { }, pz, cube: true };
+    phase = 'drillcube';
+    render(true);
+    board.setInteractive(false);
+    if (!mine) board.drawCube({ on: true, value: ctx.cube, owner, offeredTo: 0 });
+    ui.update && ui.update();
+    return true;
   }
   async function drillCommit(rec, ep) {
     phase = 'tutor';
@@ -1637,7 +1700,7 @@ const Game = (() => {
 
   return {
     attach(b, hooks) { board = b; Object.assign(ui, hooks); },
-    startDrill, drillShowBest, endDrill, get inDrill() { return !!drill; },
+    startDrill, startCubeDrill, saveAnalysis, drillShowBest, endDrill, get inDrill() { return !!drill; },
     newMatch, resume, nextGame, leaveFriend, humanResign, holdForResign, stats, ensureAnalysis, band, requestRematch, declineRematch, resignPoints,
     get canResignNow() { return canOfferResign(); },
     get rematchAsked() { return !!(rm && rm.M === M && rm.theirs); },

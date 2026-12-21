@@ -8,8 +8,8 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(root)
 shell = open('src/shell.html').read()
 css = open('src/style.css').read()
-js = '\n'.join(open('src/' + f).read() for f in ['rules.js', 'board.js', 'net.js', 'game.js', 'ui.js', 'matexport.js', 'review.js', 'history.js', 'stats.js'])
-js = js.replace("if (typeof module !== 'undefined') module.exports = { R };", '').replace("if (typeof module !== 'undefined') module.exports = { MatExport };", '').replace("if (typeof module !== 'undefined') module.exports = { History };", '')
+js = '\n'.join(open('src/' + f).read() for f in ['rules.js', 'board.js', 'net.js', 'game.js', 'ui.js', 'matexport.js', 'review.js', 'history.js', 'why.js', 'stats.js'])
+js = js.replace("if (typeof module !== 'undefined') module.exports = { R };", '').replace("if (typeof module !== 'undefined') module.exports = { MatExport };", '').replace("if (typeof module !== 'undefined') module.exports = { History };", '').replace("if (typeof module !== 'undefined') module.exports = { Why };", '')
 # the tab icon, inlined so it also works inside the claude.ai artifact
 from urllib.parse import quote
 svg_icon = ' '.join(open('icons/favicon.svg').read().split())
@@ -33,13 +33,16 @@ pwa = ('<link rel="icon" href="favicon.ico" sizes="32x32">'
 page = head + pwa + site.replace('<div id="app">', '</head><body>\n<div id="app">', 1) + '\n</body></html>'
 open('index.html', 'w').write(page)
 import hashlib
-pre = ['./', 'index.html', 'manifest.webmanifest', 'engine-worker.js', 'engine-api.js', 'gnubg-engine.js', 'gnubg-engine.wasm',
-       'gnubg-engine-nosimd.js', 'gnubg-engine-nosimd.wasm', 'gnubg-engine-data.bin',
+pre = ['./', 'index.html', 'manifest.webmanifest', 'engine-worker.js', 'engine-api.js',
        'vendor/firebase-app-compat.js', 'vendor/firebase-auth-compat.js', 'vendor/firebase-database-compat.js',
        'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'favicon.ico', 'icons/favicon.svg']
+eng_files = ['gnubg-engine.js', 'gnubg-engine.wasm', 'gnubg-engine-nosimd.js', 'gnubg-engine-nosimd.wasm', 'gnubg-engine-data.bin']
+he = hashlib.sha1()
+for f in eng_files: he.update(open(f, 'rb').read())
 h = hashlib.sha1()
 for f in pre[1:]: h.update(open(f, 'rb').read())
-sw = open('src/sw.js').read().replace('__VERSION__', h.hexdigest()[:12]).replace('__PRECACHE__', json.dumps(pre))
+h.update(he.digest())
+sw = open('src/sw.js').read().replace('__ENGINE__', he.hexdigest()[:12]).replace('__PRECACHE_ENGINE__', json.dumps(eng_files)).replace('__VERSION__', h.hexdigest()[:12]).replace('__PRECACHE__', json.dumps(pre))
 open('sw.js', 'w').write(sw)
 os.makedirs('artifact', exist_ok=True)
 open('artifact/index.html', 'w').write(site)

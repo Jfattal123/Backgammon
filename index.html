@@ -716,6 +716,19 @@ input.txt.code { width: 9ch; text-transform: uppercase; letter-spacing: 3px; fon
 /* full-screen layers follow the same visible area as the app */
 .scrim, .review, .sx, .home { inset: auto; left: var(--vv-left, 0px); top: var(--vv-top, 0px); width: var(--vv-w, 100%); height: var(--vv-h, 100%); box-sizing: border-box; }
 
+/* why was this wrong */
+.why { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 6px; font-size: 13.5px; line-height: 1.45; }
+.why summary { cursor: pointer; padding: 11px 12px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.why summary::-webkit-details-marker { display: none; }
+.why summary::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 4px 4px 0; }
+.why[open] summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.why ul { margin: 0; padding: 0 12px 10px 28px; display: grid; gap: 4px; }
+.why p { margin: 0; padding: 0 12px 12px; }
+.wt { display: grid; grid-template-columns: 1fr auto auto; gap: 5px 18px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+.wt i { font-style: normal; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; text-align: right; }
+.wt i.amber { color: #b8770c; } .wt i.green { color: var(--good); }
+.wt b { text-align: right; font-weight: 600; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
 </style>
 </head><body>
 <div id="app">
@@ -2609,7 +2622,8 @@ const Sound = (() => {
 /* ===================== STORAGE ===================== */
 const Store = {
   get(k, d) { try { const v = localStorage.getItem('prime.v1.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('prime.v1.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  set(k, v) { return this.setRaw(k, JSON.stringify(v)); },
+  setRaw(k, text) { try { localStorage.setItem('prime.v1.' + k, text); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem('prime.v1.' + k); } catch (e) { } }
 };
 
@@ -2679,11 +2693,27 @@ const Game = (() => {
     try {
       M.savedAt = Date.now();
       // while your friend's moves are being shown live, the saved board stays at the start of their turn
-      const c = M.cur, keep = c && liveBase ? c.b : null;
-      if (keep) c.b = liveBase;
-      Store.set('current', M);
+      // (and likewise at the start of your own turn if you're part-way through a move)
+      const c = M.cur, base = liveBase || (partial.length ? partial[0].snap : null), keep = c && base ? c.b : null;
+      if (keep) c.b = base;
+      lastSave = JSON.stringify(M);
       if (keep) c.b = keep;
+      Store.setRaw('current', lastSave);
     } catch (e) { }
+  }
+  // The last save is always a point the game can restart from. Analysis that finishes later is added to that
+  // save, rather than saving whatever the board happens to look like mid-turn.
+  let lastSave = null;
+  function savedCopy() { try { const m = lastSave && JSON.parse(lastSave); return m && M && m.id === M.id ? m : null; } catch (e) { return null; } }
+  function saveAnalysis() {
+    if (!M || M.over || M.mode === 'drill') return;
+    const m = savedCopy(); if (!m) return;
+    m.games.forEach((g, i) => g.recs.forEach((r, j) => {
+      const x = M.games[i] && M.games[i].recs[j]; if (!x || x.k !== r.k || x.p !== r.p) return;
+      for (const k of ['an', 'alv', 'luck', 'mwcK', 'loss', 'counted']) if (x[k] !== undefined) r[k] = x[k];
+    }));
+    lastSave = JSON.stringify(m);
+    Store.setRaw('current', lastSave);
   }
 
   /* ---------- analysis ---------- */
@@ -2694,14 +2724,14 @@ const Game = (() => {
     return keep.map(m => ({ m: m.move, eq: +m.eq.toFixed(5), pr: m.probs.map(x => +x.toFixed(4)), ply: m.ply, i: m.i }));
   }
   // fg = someone is waiting for this (tutor): use the play pool; otherwise background engine
-  async function analyseMove(rec, precomputed, fg) {
+  async function analyseMove(rec, precomputed, fg, lvl = aLevel()) {
     const me = rec.b[rec.p], opp = rec.b[1 - rec.p];
     try {
       if (rec.forcedNone) { rec.an = { cands: [], played: -1, loss: 0, total: 0 }; }
       else {
         const played = R.toGnubg(rec.subs);
-        const res = precomputed || (fg ? await Play.moves(opp, me, rec.dice[0], rec.dice[1], rec.ctx, aLevel(), played)
-          : await Engine.call('moves', opp, me, rec.dice[0], rec.dice[1], rec.ctx, aLevel(), played));
+        const res = precomputed || (fg ? await Play.moves(opp, me, rec.dice[0], rec.dice[1], rec.ctx, lvl, played)
+          : await Engine.call('moves', opp, me, rec.dice[0], rec.dice[1], rec.ctx, lvl, played));
         let pi = precomputed ? (precomputed.played >= 0 ? precomputed.played : 0) : res.played;
         if (pi < 0) pi = 0;
         // best = highest eq among full-ply moves
@@ -2709,12 +2739,12 @@ const Game = (() => {
         for (const m of res.moves) if (m.ply >= best.ply && m.eq > best.eq) best = m;
         const loss = Math.max(0, best.eq - res.moves[pi].eq);
         rec.an = { cands: compactMoves(res, pi), played: pi, loss: +loss.toFixed(5), total: res.total };
-        rec.alv = aLevel();
+        rec.alv = lvl;
       }
       if (rec.luck == null) {
         const L = await Engine.call('luck', opp, me, rec.dice[0], rec.dice[1], rec.ctx);
         rec.luck = +L.luck.toFixed(5);
-        if (M.matchTo) {
+        if (rec.ctx.matchTo) {
           const hi = await Engine.call('eq2mwc', 1, rec.ctx), lo = await Engine.call('eq2mwc', -1, rec.ctx);
           rec.mwcK = +((hi - lo) / 2).toFixed(5);
         }
@@ -2750,10 +2780,10 @@ const Game = (() => {
     return (fg ? Play : Engine).call('cube', b[1 - doubler], b[doubler], ctx, aLevel());
   }
   // (analysis level follows the bot's level, so the bot's own cube decisions use it too)
-  async function ensureAnalysis(rec) {
-    if (rec.k === 'move' && (!rec.an || rec.luck == null)) await analyseMove(rec);
+  async function ensureAnalysis(rec, lvl = aLevel()) {
+    if (rec.k === 'move' && (!rec.an || rec.luck == null)) await analyseMove(rec, null, false, lvl);
     else if ((rec.k === 'cube' || rec.k === 'take') && !rec.an) {
-      const a = await Engine.call('cube', rec.b[1 - rec.doubler], rec.b[rec.doubler], rec.ctx, aLevel());
+      const a = await Engine.call('cube', rec.b[1 - rec.doubler], rec.b[rec.doubler], rec.ctx, lvl);
       await analyseCube(rec, a);
     }
     return rec;
@@ -2884,6 +2914,7 @@ const Game = (() => {
     // the larger die always comes first; tapping the dice swaps them for this roll only
     order = dice[0] >= dice[1] ? [0, 1] : [1, 0];
     partial = []; rem = R.diceList(dice[0], dice[1]); pendingTaps = [];
+    save();   // the roll counts from the moment it's rolled
     const { me, opp } = sides(0);
     turnInfo = R.turnInfo(me, opp, dice[0], dice[1]);
     pendingRecord = { k: 'move', p: 0, dice: dice.slice(), b: clone(c.b), ctx: ctxFor(0), subs: [] };
@@ -3177,6 +3208,7 @@ const Game = (() => {
     board.drawDice(null);
     turnInfo = null; partial = [];
     if (checkWin(0)) return;
+    cur().turn = 1;   // it's their turn from here, also if the app is closed and reopened
     save();
     await sleep(120);
     if (stale(ep)) return;
@@ -3418,6 +3450,7 @@ const Game = (() => {
     phase = 'botTurn';
     const c = cur();
     c.turn = 1; c.dice = dice;
+    save();   // the bot's roll is fixed now: reopening the app plays this same roll
     ui.update && ui.update();
     const bv = { p: 1, vals: dice[0] === dice[1] ? [dice[0], dice[0], dice[0], dice[0]] : dice.slice(), used: [false, false, false, false], order: [0, 1] };
     if (!opening && R.turnInfo(c.b[1], c.b[0], dice[0], dice[1]).maxTotal === 0) {
@@ -3432,7 +3465,7 @@ const Game = (() => {
       const rec = { k: 'move', p: 1, dice: dice.slice(), b: clone(c.b), ctx: ctxFor(1), subs: [], forcedNone: true };
       analyseMove(rec);
       game().recs.push(rec);
-      c.dice = null;
+      c.dice = null; c.turn = 0;
       save();
       return humanPreRoll();
     }
@@ -3486,6 +3519,7 @@ const Game = (() => {
     c.dice = null;
     board.drawDice(null);
     if (checkWin(1)) return;
+    c.turn = 0;
     save();
     humanPreRoll();
   }
@@ -3643,7 +3677,7 @@ const Game = (() => {
     mirror.done();
     analyseMove(rec);
     game().recs.push(rec);
-    c.dice = null;
+    c.dice = null; c.turn = 0;   // their move is in: your turn
     save();
     await sleep(90);
     if (stale(ep)) return;
@@ -3747,11 +3781,12 @@ const Game = (() => {
     if (M.matchTo && M.score[winner] >= M.matchTo) { M.over = true; M.winner = winner; }
     if (!M.matchTo) { M.over = true; M.winner = winner; }
     save();
+    if (M.over) archive();   // into the saved matches straight away, in case the app is closed now
     ui.update && ui.update();
     await sleep(350);
     Sound.play(winner === 0 ? (M.over && M.matchTo ? 'matchwin' : 'win') : 'lose');
     ui.gameOver && ui.gameOver(g, M);
-    if (M.over) { archive(); if (friend()) rematchListen(M); }
+    if (M.over && friend()) rematchListen(M);
   }
   /* ---------- rematch: same settings again (and the same friend, over the same connection) ---------- */
   let rm = null;   // { M, mine, theirs } for the finished friend match
@@ -3882,10 +3917,29 @@ const Game = (() => {
     epoch++;
     resetTurnState();
     M = saved;
+    const c = cur();
+    if (!M.over) {
+      lastSave = JSON.stringify(M);
+      // saves from before turn 1 was recorded at your Done: your move was in, so it's their turn
+      const rs = (game() || {}).recs || [], lr = rs[rs.length - 1];
+      if (c && c.turn === 0 && !c.dice && !c.offer && lr && lr.k === 'move' && lr.p === 0) c.turn = 1;
+    }
     render(true);
     ui.update && ui.update();
-    const c = cur();
     if (M.over) return;
+    // closed in the moment after a last checker came off: finish the game off
+    if (c && !(game() && game().result)) for (const p of [0, 1]) if (R.off(c.b[p]) >= 15) {
+      if (friend()) { try { await Net.resume(M.net, netHooks()); M.net = Net.state; } catch (e) { } }
+      checkWin(p); return;
+    }
+    // closed between games: this game is already scored, so show its result again with Next game
+    const last = game();
+    if (last && last.result) {
+      phase = 'over';
+      if (friend()) { try { await Net.resume(M.net, netHooks()); M.net = Net.state; } catch (e) { ui.toast && ui.toast('Can’t reconnect to your friend here'); } }
+      ui.gameOver && ui.gameOver(last, M, true);
+      return;
+    }
     if (friend()) {
       try { await Net.resume(M.net, netHooks()); M.net = Net.state; }
       catch (e) { ui.toast && ui.toast('Can’t reconnect to your friend here'); return; }
@@ -3910,7 +3964,7 @@ const Game = (() => {
     if (c.opening || c.turn === -1) return openingRoll();
     c.offer = null;
     if (c.turn === 0) { if (c.dice) return humanRolled(c.dice, true); return humanPreRoll(); }
-    return botTurn();
+    return c.dice ? botPlay(c.dice, false) : botTurn();
   }
 
   /* ---------- stats ---------- */
@@ -3921,7 +3975,7 @@ const Game = (() => {
     epoch++;
     resetTurnState();
     ui.hideHome && ui.hideHome();
-    const saved = drill ? drill.saved : M;
+    const saved = drill ? drill.saved : (M && !M.over && savedCopy()) || M;
     const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25));
     const ctx = History.ctxX(pz.c);
     M = { id: 'drill', mode: 'drill', drillCtx: ctx, drillInfo: pz.info || '', matchTo: ctx.matchTo, cubeOn: false, level: Math.max(5, pz.lv || aLevel()),
@@ -3933,6 +3987,28 @@ const Game = (() => {
       ui.update && ui.update();
       humanRolled(pz.d.slice(), false);
     });
+  }
+  // A cube decision from your history, shown on the board. The screen that asks (Stats) shows the choices.
+  function startCubeDrill(pz) {
+    if (M && M.opp === 'friend' && !M.over && !drill) { ui.toast && ui.toast('Finish your game with your friend first'); return false; }
+    epoch++;
+    resetTurnState();
+    ui.hideHome && ui.hideHome();
+    const saved = drill ? drill.saved : (M && !M.over && savedCopy()) || M;
+    const me = History.dec(pz.b.slice(0, 25)), opp = History.dec(pz.b.slice(25)), ctx = History.ctxX(pz.c);
+    const mine = pz.r === 'd';   // you're deciding whether to double; otherwise they have doubled you
+    const score = mine ? [ctx.sMe, ctx.sOpp] : [ctx.sOpp, ctx.sMe];
+    const owner = ctx.owner === -1 ? -1 : (ctx.owner === 1) === mine ? 0 : 1;
+    M = { id: 'drill', mode: 'drill', drillCtx: ctx, drillInfo: pz.info || '', matchTo: ctx.matchTo, cubeOn: true, level: Math.max(5, aLevel()),
+      score, games: [{ no: 1, recs: [], startScore: score.slice(), result: null }], over: false, opp: 'bot', oppName: '',
+      cur: { b: [me, opp], turn: mine ? 0 : 1, cube: { value: ctx.cube, owner }, dice: null, opening: false } };
+    drill = { saved, done: () => { }, pz, cube: true };
+    phase = 'drillcube';
+    render(true);
+    board.setInteractive(false);
+    if (!mine) board.drawCube({ on: true, value: ctx.cube, owner, offeredTo: 0 });
+    ui.update && ui.update();
+    return true;
   }
   async function drillCommit(rec, ep) {
     phase = 'tutor';
@@ -4005,7 +4081,7 @@ const Game = (() => {
 
   return {
     attach(b, hooks) { board = b; Object.assign(ui, hooks); },
-    startDrill, drillShowBest, endDrill, get inDrill() { return !!drill; },
+    startDrill, startCubeDrill, saveAnalysis, drillShowBest, endDrill, get inDrill() { return !!drill; },
     newMatch, resume, nextGame, leaveFriend, humanResign, holdForResign, stats, ensureAnalysis, band, requestRematch, declineRematch, resignPoints,
     get canResignNow() { return canOfferResign(); },
     get rematchAsked() { return !!(rm && rm.M === M && rm.theirs); },
@@ -4390,8 +4466,10 @@ const UI = (() => {
       ${sum.pool ? `<div class="hmnums"><div><b class="num">${sum.due}</b><span>ready now</span></div><div><b class="num">${sum.pool}</b><span>mistakes saved</span></div></div>
         <p class="muted small">Replay your own mistakes on the board. The engine grades each answer.</p>
         <button class="btnx ${sum.due ? 'primary' : ''}" id="hmPractice" type="button">${sum.due ? `Practise ${Math.min(10, sum.due)} position${Math.min(10, sum.due) === 1 ? '' : 's'}` : 'Practise anyway'}</button>`
-      : `<p class="muted">No mistakes to practise yet. Every move that loses 0.04 or more lands here.</p>`}`;
+      : `<p class="muted">No checker mistakes to practise yet. Every move that loses 0.04 or more lands here.</p>`}
+      ${sum.cpool ? `<button class="btnx" id="hmCube" type="button">Cube decisions <span class="pill">${sum.cdue || sum.cpool}</span></button>` : ''}`;
     $('#hmStats').onclick = () => Stats.open();
+    const cb = $('#hmCube'); if (cb) cb.onclick = () => Stats.practice('cube', { all: true });
     const pb = $('#hmPractice'); if (pb) pb.onclick = () => Stats.practice(null, { all: true });
   }
 
@@ -4719,7 +4797,7 @@ const UI = (() => {
     // finish pending analyses for this game
     for (const r of g.recs) await Game.ensureAnalysis(r);
     History.record(M).catch(() => { });   // into the permanent log, once every decision is analysed
-    if (!M.over) Store.set('current', M);
+    if (!M.over && Game.M === M) Game.saveAnalysis();
     if (M.over) { const hist = Store.get('history', []); const i = hist.findIndex(h => h.id === M.id); const copy = clone(M); copy.cur = null; if (i >= 0) hist[i] = copy; Store.set('history', hist); }
     const el = $('#goStats'); if (!el) return;
     const scope = matchOver && M.matchTo ? M.games : [g];
@@ -4856,8 +4934,9 @@ const UI = (() => {
       if (!$('#tutor').hidden) return;
       Game.key(e);
     });
-    // fill the permanent history from saved matches once the app is idle (no engine calls; analysed games only)
-    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => History.backfill().catch(() => { })), 2500);
+    // fill the permanent history from saved matches once the app is idle ; then finish any analysis that was
+    // cut short when the app was closed, so every finished game reaches your stats
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => History.backfill().catch(() => { }).then(() => History.finish()).catch(() => { })), 2500);
     // initial board behind the setup card
     idleBoard();
     update();
@@ -4960,18 +5039,30 @@ const MatExport = (() => {
   const pad = (s, n) => s.length >= n ? s + ' ' : s + ' '.repeat(n - s.length);
   const clean = (s) => String(s || '').replace(/[:\r\n]/g, ' ').trim().slice(0, 24) || 'Player';
 
+  // What was really played. In a tutor game a record keeps your first attempt (that's what is graded), but the
+  // board carried on from your second try, or from the best move if you chose to play it.
+  function playedSubs(r) {
+    if (r.retried && r.subs2) return r.subs2;
+    if (r.playedBest && r.an && r.an.cands && r.an.cands[0]) {
+      const m = r.an.cands[0].m; let n = 0; while (n + 1 < m.length && m[n] >= 0) n += 2;
+      return R.simulatePairs(r.b[r.p], r.b[1 - r.p], m.slice(0, n)).subs;
+    }
+    return r.subs;
+  }
+  const FLIP = { double: 'nodouble', nodouble: 'double', take: 'pass', pass: 'take' };
+  const didCube = (r) => r.tutorSwitched ? FLIP[r.action] : r.action;
   function moveText(r) {
-    const d = r.dice.slice().sort((a, b) => b - a).join('');
-    if (r.forcedNone || !r.subs || !r.subs.length) return d + ':';
-    return d + ': ' + r.subs.map(s => pt(s.from) + '/' + pt(s.to) + (s.hit ? '*' : '')).join(' ');
+    const d = r.dice.slice().sort((a, b) => b - a).join(''), subs = playedSubs(r);
+    if (r.forcedNone || !subs || !subs.length) return d + ':';
+    return d + ': ' + subs.map(s => pt(s.from) + '/' + pt(s.to) + (s.hit ? '*' : '')).join(' ');
   }
   // one game's decisions as cells [{side, text}]
   function cells(g) {
     const out = [];
     for (const r of g.recs || []) {
       if (r.k === 'move' && r.dice) out.push({ side: r.p, text: moveText(r) });
-      else if (r.k === 'cube' && r.action === 'double') out.push({ side: r.p, text: ' Doubles => ' + (r.ctx && r.ctx.cube ? r.ctx.cube * 2 : 2) });
-      else if (r.k === 'take') out.push({ side: r.p, text: r.action === 'take' ? ' Takes' : ' Drops' });
+      else if (r.k === 'cube' && didCube(r) === 'double') out.push({ side: r.p, text: ' Doubles => ' + (r.ctx && r.ctx.cube ? r.ctx.cube * 2 : 2) });
+      else if (r.k === 'take') out.push({ side: r.p, text: didCube(r) === 'take' ? ' Takes' : ' Drops' });
     }
     return out;
   }
@@ -5018,7 +5109,7 @@ const MatExport = (() => {
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
     return ('prime-' + clean(names[1]) + '-' + stamp).toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '.mat';
   }
-  return { toMat, fileName };
+  return { toMat, fileName, playedSubs, didCube };
 })();
 
 
@@ -5184,8 +5275,26 @@ const Review = (() => {
       <div class="dc-lines">${lines}</div>${viewHTML(r)}${nav}`;
   }
 
+  // Why was this wrong? Opens under the decision card, and stays open as you step through.
+  let whyOpen = false;
+  function whyHTML(r) {
+    let body = '';
+    if (r.k === 'move') {
+      if (!r.an || isForced(r)) return '';
+      const cands = candsFor(r), alt = candSel != null && cands[candSel] ? cands[candSel] : cands[0], mine = recPairs(r);
+      if (!alt || samePos(r, alt.m, mine) || !(recLoss(r) > 0.0005)) return '';
+      const pk = posKey(r, mine), pc = cands.find(c => posKey(r, c.m) === pk) || r.an.cands.find(c => c.i === r.an.played);
+      if (pc && alt.eq <= pc.eq) return '';   // only against a move that's better
+      body = whyOpen ? Why.compare(r.b[r.p], r.b[1 - r.p], mine, alt.m, pc && pc.pr, alt.pr, r.p === 0 ? 'you' : 'they', candSel ? `move ${candSel + 1}` : 'best').html : '';
+    } else {
+      if (!r.an || !(r.loss > 0.0005)) return '';
+      body = whyOpen ? `<p>${Why.cubeText(History._.cubeFacts(r))}</p>` : '';
+    }
+    return `<details class="why" id="rvWhy" ${whyOpen ? 'open' : ''}><summary>Why was this wrong?</summary>${body}</details>`;
+  }
   // other candidates (or cube numbers)
-  function moreHTML() {
+  function moreHTML() { return (sel == null || !rows[sel] || rows[sel].sep ? '' : whyHTML(rows[sel].r)) + candHTML(); }
+  function candHTML() {
     if (sel == null || !rows[sel] || rows[sel].sep) return '';
     const { r } = rows[sel];
     if (r.k === 'move') {
@@ -5410,6 +5519,8 @@ const Review = (() => {
       else if (view !== 'best') view = 'both';
       redraw();
     });
+    const wy = $('#rvWhy');
+    if (wy) wy.querySelector('summary').onclick = (e) => { e.preventDefault(); whyOpen = !whyOpen; redraw(); };
     const vw = $('#rvView');
     if (vw) vw.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; redraw(); };
     const db = $('#deepBtn');
@@ -5457,7 +5568,7 @@ const Review = (() => {
       }
       running = false;
       if (!$('#review').hidden) render(true);
-      if (Game.M === M && !M.over) Store.set('current', M);
+      if (Game.M === M && !M.over) Game.saveAnalysis();
       else { const hist = Store.get('history', []); const i = hist.findIndex(h => h.id === M.id); if (i >= 0) { const c = clone(M); c.cur = null; hist[i] = c; Store.set('history', hist); } }
     })();
   }
@@ -5606,7 +5717,7 @@ const History = (() => {
     }
     const p = rec.p, me = rec.b[p], opp = rec.b[1 - p];
     return { k: 'c', r: role, a: rec.action, l: r5(loss), kind, cv: rec.ctx.cube || 1, t: scoreTags(rec.ctx),
-      b: enc(me) + enc(opp), c: ctxC(rec.ctx), eq: [r5(a.nd), r5(a.dt), r5(a.dp)], right: dblRight ? (takeRight ? 'dt' : 'dp') : 'nd',
+      b: enc(me) + enc(opp), c: ctxC(rec.ctx), eq: [r5(a.nd), r5(a.dt), r5(a.dp)], pr: a.pr ? a.pr.slice(0, 5) : null, right: dblRight ? (takeRight ? 'dt' : 'dp') : 'nd',
       ph: situation(me, opp, [0, 1], rec.ctx, 99).ph };
   }
   // A finished, fully analysed game -> its log entry (null if not ready yet)
@@ -5696,6 +5807,24 @@ const History = (() => {
     if (cur) n += await record(cur).catch(() => 0);
     return n;
   }
+  // Saved matches whose analysis was cut short (the app was closed first): finish it in the background, one
+  // decision at a time, then log their games.
+  async function finish() {
+    if (typeof Game === 'undefined') return 0;
+    const todo = (r) => r.k === 'move' ? !r.an || r.luck == null : (r.k === 'cube' || r.k === 'take') && !r.an;
+    let n = 0;
+    for (const id of (Store.get('history', []) || []).map(m => m.id)) {
+      const m = (Store.get('history', []) || []).find(x => x.id === id);
+      if (!m || (Game.M && Game.M.id === id)) continue;   // the match on screen finishes its own
+      const miss = m.games.filter(g => g.result).flatMap(g => g.recs).filter(todo);
+      if (!miss.length) continue;
+      for (const r of miss) await Game.ensureAnalysis(r, Math.max(5, m.level || 5));
+      const h = Store.get('history', []) || [], i = h.findIndex(x => x.id === id);
+      if (i >= 0) { h[i] = m; Store.set('history', h); }
+      n += await record(m);
+    }
+    return n;
+  }
   async function setPractice(gameId, idx, tr) {
     const c = await all(), g = c.get(gameId);
     if (!g || !g.dec[idx]) return;
@@ -5724,9 +5853,73 @@ const History = (() => {
     await new Promise((res) => { try { const tx = d.transaction('games', 'readwrite'); tx.objectStore('games').clear(); tx.oncomplete = res; tx.onerror = res; } catch (e) { res(); } });
   }
 
-  return { record, backfill, all, setPractice, exportText, importText, clear, dec, ctxX, trim, samePos,
+  return { record, backfill, finish, all, setPractice, exportText, importText, clear, dec, ctxX, trim, samePos,
     // for tests
     _: { contact, allHome, shots, features, situation, scoreTags, moveFacts, cubeFacts, summarise, bestOf, enc } };
+})();
+
+
+/* ===================== WHY WAS THIS WRONG ===================== */
+// Compares your play with a better one using only things that can be counted on the board (shots, points,
+// hits, checkers sent back) and the engine's own win and gammon chances. It reports the differences; it
+// doesn't guess at intentions.
+const Why = (() => {
+  const pct = (x) => (x * 100).toFixed(1) + '%';
+  const ptName = (i) => i === 6 ? 'bar point' : `${i + 1}-point`;
+  const list = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  function facts(me, opp, pairs) {
+    const F = History._.features(me, opp, pairs), sim = R.simulatePairs(me, opp, History.trim(pairs)), after = sim.me;
+    const made = [], broke = [];
+    for (let i = 23; i >= 0; i--) { if (me[i] < 2 && after[i] >= 2) made.push(i); if (me[i] >= 2 && after[i] < 2) broke.push(i); }
+    return { shots: F.shots, blots: F.blots, hits: sim.subs.filter(s => s.hit).length, made, broke, off: R.off(after) - R.off(me) };
+  }
+  // where the engine says the equity went: 2 x wins, plus gammons and backgammons won and lost
+  function split(a, b) {
+    return [['wins', 2 * (b[0] - a[0])], ['won', (b[1] - a[1]) + (b[2] - a[2])], ['lost', (a[3] - b[3]) + (a[4] - b[4])]].sort((x, y) => y[1] - x[1]);
+  }
+  // who: 'you' or 'they'; bn: what the better move is called ('best' or 'move 3')
+  function compare(me, opp, played, best, pp, pb, who, bn) {
+    const a = facts(me, opp, played), b = facts(me, opp, best), contact = History._.contact(me, opp);
+    const mine = who === 'you' ? 'your' : 'their', Mine = who === 'you' ? 'Yours' : 'Theirs', B = bn === 'best' ? 'The best move' : bn[0].toUpperCase() + bn.slice(1);
+    const said = [];
+    if (pp && pb) {
+      const parts = split(pp, pb), what = { wins: ['Games won', 0], won: ['Gammons won', 1], lost: ['Gammons lost', 3] };
+      const say = ([k]) => `${pct(pp[what[k][1]])} instead of ${pct(pb[what[k][1]])}`;
+      if (parts[0][1] > 0.004) said.push(`The biggest part is ${what[parts[0][0]][0].toLowerCase()}: ${say(parts[0])}.`);
+      if (parts[1][1] > 0.004 && parts[1][1] >= parts[0][1] * 0.4) said.push(`${what[parts[1][0]][0]} matter too: ${say(parts[1])}.`);
+    }
+    if (b.hits > a.hits) said.push(a.hits ? `${B} hits ${b.hits} checkers, ${mine} move hits ${a.hits}.` : `${B} hits${b.hits > 1 ? ' two checkers' : ''}; ${mine} move doesn’t.`);
+    if (a.hits > b.hits) said.push(`${Mine} hits${a.hits > 1 && b.hits ? ' more checkers' : ''}; ${B[0].toLowerCase() + B.slice(1)} ${b.hits ? 'hits fewer' : 'doesn’t'}.`);
+    const own = (i) => who === 'you' ? `your ${ptName(i)}` : `their ${ptName(i)}`;
+    const m1 = b.made.filter(i => !a.made.includes(i)), m2 = a.made.filter(i => !b.made.includes(i));
+    const k1 = a.broke.filter(i => !b.broke.includes(i)), k2 = b.broke.filter(i => !a.broke.includes(i));
+    if (m1.length) said.push(`${B} makes ${list(m1.map(own))}.`);
+    if (m2.length) said.push(`${Mine} makes ${list(m2.map(own))} instead.`);
+    if (k1.length) said.push(`${Mine} gives up ${list(k1.map(own))}; ${bn === 'best' ? 'the best move' : bn} keeps ${k1.length > 1 ? 'them' : 'it'}.`);
+    if (k2.length) said.push(`${B} gives up ${list(k2.map(own))} and still comes out ahead.`);
+    if (contact && a.shots !== b.shots) said.push(a.shots > b.shots ? `${Mine} can be hit by ${a.shots} of 36 rolls, ${bn} by ${b.shots}.` : `${Mine} is hit less often (${a.shots} of 36 rolls against ${b.shots}) but still comes out worse.`);
+    if (b.off !== a.off) said.push(`${B} bears off ${b.off}, ${mine} move ${a.off}.`);
+    const row = (l, x, y) => x === y ? '' : `<span>${l}</span><b class="num">${x}</b><b class="num">${y}</b>`;
+    const rows = (pp && pb ? row('Win', pct(pp[0]), pct(pb[0])) + row('Win a gammon', pct(pp[1]), pct(pb[1])) + row('Lose a gammon', pct(pp[3]), pct(pb[3])) : '')
+      + (contact ? row('Rolls that hit', `${a.shots}/36`, `${b.shots}/36`) + row('Single checkers', a.blots, b.blots) : '');
+    return { said, html: `<ul>${said.map(s => `<li>${s}</li>`).join('')}</ul>${rows ? `<div class="wt"><i></i><i class="amber">${Mine}</i><i class="green">${bn === 'best' ? 'Best' : bn[0].toUpperCase() + bn.slice(1)}</i>${rows}</div>` : ''}` };
+  }
+  const v = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3);
+  // d: a cube record { r: 'd' | 't', kind, eq: [no double, double/take, double/pass] (doubler's side), pr }
+  function cubeText(d) {
+    const [nd, dt, dp] = d.eq;
+    const g = d.pr ? ` The doubler wins ${pct(d.pr[0])}, with ${pct(d.pr[1])} gammons.` : '';
+    const t = {
+      missT: `Doubling was worth ${v(dt)} against ${v(nd)} for waiting, even though they can take.`,
+      missP: `They should pass, so doubling wins the current stake at once (${v(dp)}); playing on was worth ${v(nd)}.`,
+      early: `They can take: doubling was worth ${v(dt)}, waiting ${v(nd)}.`,
+      toogood: `Too good to double: they would pass for ${v(dp)}, and playing on for a gammon was worth ${v(nd)}.`,
+      wtake: `Passing loses ${dp.toFixed(3)}; taking loses ${dt.toFixed(3)} on average.`,
+      wpass: `Passing loses ${dp.toFixed(3)}; taking ${dt >= 0 ? 'loses only ' + dt.toFixed(3) : 'gains ' + (-dt).toFixed(3)} on average.`
+    }[d.kind];
+    return t ? t + g : '';
+  }
+  return { compare, cubeText, facts, split };
 })();
 
 
@@ -5821,9 +6014,12 @@ const Stats = (() => {
     let l = 0, n = 0, won = 0;
     for (const g of use) { l += g.me.lc + g.me.lu; n += g.me.nc + g.me.nu; if (g.res.w === 0) won++; }
     const sp = gs.slice(-20).map(g => { const k = g.me.nc + g.me.nu; return k ? pr(g.me.lc + g.me.lu, k) : null; }).filter(x => x != null);
-    const now = Date.now(); let pool = 0, due = 0;
-    for (const g of gs) for (const d of g.dec) if (practicable(d)) { pool++; if (!d.tr || d.tr.due <= now) due++; }
-    return { total: gs.length, n: use.length, period: recent.length ? '30' : 'all', won, pr: pr(l, n), spark: sp, pool, due };
+    const now = Date.now(); let pool = 0, due = 0, cpool = 0, cdue = 0;
+    for (const g of gs) for (const d of g.dec) {
+      const ready = !d.tr || d.tr.due <= now;
+      if (practicable(d)) { pool++; if (ready) due++; } else if (cubePract(d)) { cpool++; if (ready) cdue++; }
+    }
+    return { total: gs.length, n: use.length, period: recent.length ? '30' : 'all', won, pr: pr(l, n), spark: sp, pool, due, cpool, cdue };
   }
 
   /* ---------- open / close ---------- */
@@ -5982,7 +6178,7 @@ const Stats = (() => {
         <div class="big num">${pc(g.a.loss, T)}</div><div class="muted small">of your equity lost, from ${pc(g.a.n, N)} of your decisions</div>
         <div class="kv3"><span>PR here</span><b class="num">${f1(g.a.pr)}</b><span>${g.checker ? 'All your checker plays' : 'All your cube decisions'}</span><b class="num">${f1(g.checker ? base.m : base.c)}</b><span>Mistakes</span><b class="num">${g.a.mist} of ${g.a.n}</b></div>
         ${trend(g.ds)}
-        <div class="row">${g.a.mist ? `<button class="btnx sm" data-ex="${g.id}">Examples</button>` : ''}${g.checker && g.ds.some(d => d.l >= MIST) ? `<button class="btnx sm" data-pr="${g.id}">Practise</button>` : ''}</div>
+        <div class="row">${g.a.mist ? `<button class="btnx sm" data-ex="${g.id}">Examples</button>` : ''}${g.ds.some(d => d.l >= MIST) ? `<button class="btnx sm" data-pr="${g.id}">Practise</button>` : ''}</div>
       </div>`).join('')}</div></div>`;
   }
   function table(title, note, rows, base, inG) {
@@ -6064,6 +6260,7 @@ const Stats = (() => {
   function boardHTML(d, opts = {}) {
     const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
     const st = { b: [me, opp], cubeOn: false };
+    if (d.k === 'c' && d.c) Object.assign(st, { cubeOn: true, cube: d.c.cv, owner: d.c.ow === -1 ? -1 : (d.c.ow === 1) === (d.r === 'd') ? 0 : 1 });
     if (d.k === 'm') { st.dice = d.d; st.diceP = 0; if (!opts.plain) st.compare = { p: 0, played: d.pl, best: d.be }; }
     return staticBoardSVG(st, { flip: Settings.flip, humanLight: Settings.humanLight, label: 'Your move (gold) and the best move (green)' });
   }
@@ -6076,7 +6273,7 @@ const Stats = (() => {
       <div class="ln"><span class="k green">Best</span><span class="num">${esc(R.notation(me, opp, d.be))}</span></div>
       <div class="muted small">Shots left: yours ${d.sh[0]}, best ${d.sh[1]}</div></div></div>`;
     const names = { nodouble: 'No double', double: 'Double', take: 'Take', pass: 'Pass' };
-    const right = { nd: 'no double', dt: 'double, take', dp: 'double, pass' }[d.right];
+    const right = cubeRight(d);
     return `<div class="ex"><div class="mini">${boardHTML(d, { plain: true })}</div><div class="exi">
       <div class="exh">${UI.chipFor(d.l)}<span class="num">−${d.l.toFixed(3)}</span><span class="muted small">${when}</span></div>
       <div class="ln"><span class="k amber">You</span><span>${names[d.a] || d.a}${d.cv > 1 ? ` (cube at ${d.cv})` : ''}</span></div>
@@ -6089,15 +6286,18 @@ const Stats = (() => {
     if (!xs.length) return;
     const card = UI.openCard(`<h2>${esc(g.label)}</h2><p class="sub">Your ${xs.length === 1 ? 'mistake' : `${xs.length} biggest mistakes`} here, largest first.${g.checker ? ' Gold: your move. Green: the best move. Pale: what both did.' : ''}</p>
       <div class="exs">${xs.map(exItem).join('')}</div>
-      <div class="row" style="justify-content:flex-end">${g.checker ? `<button class="btnx" id="exPr">Practise these</button>` : ''}<button class="btnx primary" id="exOk">Close</button></div>`, { wide: true });
+      <div class="row" style="justify-content:flex-end"><button class="btnx" id="exPr">Practise these</button><button class="btnx primary" id="exOk">Close</button></div>`, { wide: true });
     card.querySelector('#exOk').onclick = () => UI.closeCard();
     const p = card.querySelector('#exPr'); if (p) p.onclick = () => { UI.closeCard(true); practice(id); };
   }
 
   /* ---------- practice ---------- */
   const practicable = (d) => d.k === 'm' && d.l >= MIST && d.b && d.be && d.be.length;
+  const cubePract = (d) => d.k === 'c' && d.l >= MIST && d.b && d.c && d.eq;
+  const isCubeId = (id) => !!id && (id === 'cube' || id.startsWith('cube:') || id.startsWith('ck:'));
   function practicePool(id, src) {
-    let ds = (src || dec).filter(practicable);
+    let ds = (src || dec).filter(isCubeId(id) ? cubePract : practicable);
+    if (id === 'cube') return ds;
     if (id) { const g = groupById(id); const set = new Set(g ? g.ds : []); ds = ds.filter(d => set.has(d)); }
     return ds;
   }
@@ -6113,17 +6313,58 @@ const Stats = (() => {
     const due = pool.filter(d => !d.tr || d.tr.due <= now).sort((a, b) => b.l - a.l);
     const later = pool.filter(d => d.tr && d.tr.due > now).sort((a, b) => a.tr.due - b.tr.due);
     const list = due.concat(later).slice(0, 10);
-    const label = id ? (groupById(id) || {}).label : null;
+    const label = id === 'cube' ? 'Cube' : id ? (groupById(id) || {}).label : null;
     close();
     run = { list, i: 0, good: 0, done: 0, stop: false, label };
     while (run && !run.stop && run.i < run.list.length) {
       const d = run.list[run.i];
-      const r = await puzzle(d, run.i, run.list.length, label);
+      const r = await (d.k === 'c' ? cubePuzzle : puzzle)(d, run.i, run.list.length, label);
       if (!run || run.stop) break;
       if (r === 'again') continue;
       run.i++;
     }
     if (run && !run.stop) practiceDone();
+  }
+  function grade(d, ok) {
+    const box = ok ? Math.min(4, ((d.tr && d.tr.box) || 0) + 1) : 0;
+    const tr = { box, due: Date.now() + BOX_DAYS[box] * 864e5, n: ((d.tr && d.tr.n) || 0) + 1, ok: ((d.tr && d.tr.ok) || 0) + (ok ? 1 : 0), last: Date.now() };
+    d.tr = tr;
+    History.setPractice(d._g.id, d._i, tr).catch(() => { });
+    run.done++; if (ok) run.good++;
+  }
+  // A cube decision: the real position, score and cube. Graded with the engine's own numbers from the game.
+  const CUBE_NAMES = { nodouble: 'No double', double: 'Double', take: 'Take', pass: 'Pass' };
+  const cubeRight = (d) => d.r === 't' ? (d.eq[1] <= d.eq[2] ? 'take' : 'pass') : { nd: d.eq[1] > d.eq[2] && d.eq[2] <= d.eq[0] && d.eq[0] > 0 ? 'no double (too good)' : 'no double', dt: 'double, take', dp: 'double, pass' }[d.right];
+  function cubeLossOf(d, a) {
+    const [nd, dt, dp] = d.eq, dbl = Math.min(dt, dp);
+    return Math.max(0, a === 'double' ? Math.max(nd, dbl) - dbl : a === 'nodouble' ? Math.max(nd, dbl) - nd : a === 'take' ? dt - dbl : dp - dbl);
+  }
+  function scoreLine(d) {
+    const c = d.c, mine = d.r === 'd', me = mine ? c.s[0] : c.s[1], op = mine ? c.s[1] : c.s[0];
+    return (c.mt ? `${c.mt}-point match, you ${me}, them ${op}` : `Single game${c.j ? ', Jacoby rule' : ''}`) + ` · cube ${c.cv === 1 && c.ow === -1 ? 'not turned yet' : 'at ' + c.cv}`;
+  }
+  function cubePuzzle(d, i, n, label) {
+    const info = `Practice ${i + 1} of ${n}${label ? ' · ' + label : ''} · from ${day(d._g.t)}`;
+    if (!Game.startCubeDrill({ b: d.b, c: d.c, r: d.r, info })) { run = null; return Promise.resolve('stop'); }
+    const opts = d.r === 'd' ? ['double', 'nodouble'] : ['take', 'pass'];
+    return new Promise(resolve => {
+      const wire = (t, cb) => { t.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c === 'stop') { stopPractice(); resolve('stop'); return; } cb(b.dataset.c); }; };
+      const t = UI.banner(`<div class="thead"><span class="chip plain num">${i + 1} of ${n}</span><span class="title">${d.r === 'd' ? 'Your roll. Double?' : `They double to ${d.c.cv * 2}. Take?`}</span></div>
+        <div class="tmsg">${scoreLine(d)}.</div>
+        <div class="actions">${opts.map(o => `<button class="btnx primary" data-c="${o}">${CUBE_NAMES[o]}</button>`).join('')}<button class="btnx" data-c="stop">Stop</button></div>`);
+      wire(t, (a) => {
+        const loss = cubeLossOf(d, a), ok = loss < MIST;
+        grade(d, ok);
+        const v = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3);
+        const head = loss < 0.0005 ? '<span class="chip good">Right</span><span class="title">You found it</span>'
+          : ok ? `<span class="chip good">Fine</span><span class="title">Very close</span><span class="chip plain num">${fmtLoss(loss)}</span>`
+          : `${UI.chipFor(loss)}<span class="title">Not right</span><span class="chip plain num">${fmtLoss(loss)}</span>`;
+        const t2 = UI.banner(`<div class="thead">${head}</div>
+          <div class="tmsg">Right: <b>${cubeRight(d)}</b>. In the game you chose <b>${CUBE_NAMES[d.a].toLowerCase()}</b> (${fmtLoss(d.l)}). ${Why.cubeText(d)}<br><span class="num small">${d.r === 'd' ? 'For you' : 'For them'}: no double ${v(d.eq[0])} · take ${v(d.eq[1])} · pass ${v(d.eq[2])}</span></div>
+          <div class="actions">${!ok ? '<button class="btnx" data-c="again">Try again</button>' : ''}<button class="btnx primary" data-c="next">${i + 1 < n ? 'Next position' : 'Finish'}</button><button class="btnx" data-c="stop">Stop</button></div>`);
+        wire(t2, (c) => { UI.hideBanner(); resolve(c); });
+      });
+    });
   }
   async function puzzle(d, i, n, label) {
     const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
@@ -6134,11 +6375,7 @@ const Stats = (() => {
     if (res.error) { UI.toast('Couldn’t check that move'); return 'next'; }
     const loss = res.loss, ok = loss < MIST;
     // spaced repetition: right -> see it later and later; wrong -> again next session
-    const box = ok ? Math.min(4, ((d.tr && d.tr.box) || 0) + 1) : 0;
-    const tr = { box, due: Date.now() + BOX_DAYS[box] * 864e5, n: ((d.tr && d.tr.n) || 0) + 1, ok: ((d.tr && d.tr.ok) || 0) + (ok ? 1 : 0), last: Date.now() };
-    d.tr = tr;
-    History.setPractice(d._g.id, d._i, tr).catch(() => { });
-    run.done++; if (ok) run.good++;
+    grade(d, ok);
     const mine = R.notation(me, opp, res.played), best = R.notation(me, opp, res.best), orig = R.notation(me, opp, d.pl);
     const isBest = History.samePos(me, opp, res.played, res.best);
     const head = isBest ? `<span class="chip good">Best play</span><span class="title">You found it</span>`
@@ -6162,7 +6399,7 @@ const Stats = (() => {
   }
   function practiceDone() {
     const r = run; run = null;
-    const card = UI.openCard(`<h2>Practice done</h2><p class="sub">You found a good play (losing less than ${MIST.toFixed(2)}) in <b>${r.good} of ${r.done}</b> position${r.done === 1 ? '' : 's'}.</p>
+    const card = UI.openCard(`<h2>Practice done</h2><p class="sub">You got it right (losing less than ${MIST.toFixed(2)}) in <b>${r.good} of ${r.done}</b> position${r.done === 1 ? '' : 's'}.</p>
       <p class="muted small">Positions you got right come back after longer and longer gaps (1, 3, 7, then 21 days). Ones you missed come back next time.</p>
       <div class="row" style="justify-content:flex-end"><button class="btnx" id="pdStats">Your stats</button><button class="btnx primary" id="pdOk">Back to the game</button></div>`, { dismiss: false });
     card.querySelector('#pdOk').onclick = () => { UI.closeCard(true); Game.endDrill(); };
@@ -6175,13 +6412,16 @@ const Stats = (() => {
     Game.endDrill();
   }
   function practiceCard() {
-    const pool = practicePool(), now = Date.now();
-    if (!pool.length) return '';
+    const pool = practicePool(), now = Date.now(), cp = practicePool('cube');
+    if (!pool.length && !cp.length) return '';
+    const cdue = cp.filter(d => !d.tr || d.tr.due <= now).length;
+    const cube = cp.length ? `<button class="btnx" data-pr="cube">${cdue ? `Practise ${Math.min(10, cdue)} cube decision${Math.min(10, cdue) === 1 ? '' : 's'}` : 'Cube decisions anyway'}</button>` : '';
+    if (!pool.length) return `<div class="sxc"><h2>Practice</h2><p>${cp.length} cube mistake${cp.length === 1 ? '' : 's'} from these games can be practised.</p><div class="row">${cube}</div></div>`;
     const due = pool.filter(d => !d.tr || d.tr.due <= now).length, tried = pool.filter(d => d.tr), right = tried.filter(d => d.tr.box > 0).length;
     return `<div class="sxc"><h2>Practice</h2>
-      <p>${pool.length} of your mistakes from these games can be practised: ${due} ready now${tried.length ? `, ${right} of the ${tried.length} you’ve tried are currently right` : ''}.</p>
+      <p>${pool.length} of your checker mistakes${cp.length ? ` and ${cp.length} cube mistake${cp.length === 1 ? '' : 's'}` : ''} from these games can be practised. Checker plays: ${due} ready now${tried.length ? `, ${right} of the ${tried.length} you’ve tried are currently right` : ''}.</p>
       <p class="muted small">Each one is your real position and roll. Play it on the board and the engine grades your answer at the same strength as the original analysis.</p>
-      <button class="btnx primary" data-pr="" ${due ? '' : 'disabled'}>Practise ${Math.min(10, due || pool.length)} positions</button></div>`;
+      <div class="row"><button class="btnx primary" data-pr="" ${due ? '' : 'disabled'}>Practise ${Math.min(10, due || pool.length)} positions</button>${cube}</div></div>`;
   }
 
   /* ---------- backup ---------- */

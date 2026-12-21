@@ -340,8 +340,10 @@ const UI = (() => {
       ${sum.pool ? `<div class="hmnums"><div><b class="num">${sum.due}</b><span>ready now</span></div><div><b class="num">${sum.pool}</b><span>mistakes saved</span></div></div>
         <p class="muted small">Replay your own mistakes on the board. The engine grades each answer.</p>
         <button class="btnx ${sum.due ? 'primary' : ''}" id="hmPractice" type="button">${sum.due ? `Practise ${Math.min(10, sum.due)} position${Math.min(10, sum.due) === 1 ? '' : 's'}` : 'Practise anyway'}</button>`
-      : `<p class="muted">No mistakes to practise yet. Every move that loses 0.04 or more lands here.</p>`}`;
+      : `<p class="muted">No checker mistakes to practise yet. Every move that loses 0.04 or more lands here.</p>`}
+      ${sum.cpool ? `<button class="btnx" id="hmCube" type="button">Cube decisions <span class="pill">${sum.cdue || sum.cpool}</span></button>` : ''}`;
     $('#hmStats').onclick = () => Stats.open();
+    const cb = $('#hmCube'); if (cb) cb.onclick = () => Stats.practice('cube', { all: true });
     const pb = $('#hmPractice'); if (pb) pb.onclick = () => Stats.practice(null, { all: true });
   }
 
@@ -669,7 +671,7 @@ const UI = (() => {
     // finish pending analyses for this game
     for (const r of g.recs) await Game.ensureAnalysis(r);
     History.record(M).catch(() => { });   // into the permanent log, once every decision is analysed
-    if (!M.over) Store.set('current', M);
+    if (!M.over && Game.M === M) Game.saveAnalysis();
     if (M.over) { const hist = Store.get('history', []); const i = hist.findIndex(h => h.id === M.id); const copy = clone(M); copy.cur = null; if (i >= 0) hist[i] = copy; Store.set('history', hist); }
     const el = $('#goStats'); if (!el) return;
     const scope = matchOver && M.matchTo ? M.games : [g];
@@ -806,8 +808,9 @@ const UI = (() => {
       if (!$('#tutor').hidden) return;
       Game.key(e);
     });
-    // fill the permanent history from saved matches once the app is idle (no engine calls; analysed games only)
-    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => History.backfill().catch(() => { })), 2500);
+    // fill the permanent history from saved matches once the app is idle ; then finish any analysis that was
+    // cut short when the app was closed, so every finished game reaches your stats
+    setTimeout(() => (window.requestIdleCallback || setTimeout)(() => History.backfill().catch(() => { }).then(() => History.finish()).catch(() => { })), 2500);
     // initial board behind the setup card
     idleBoard();
     update();

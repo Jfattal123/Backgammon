@@ -160,8 +160,26 @@ const Review = (() => {
       <div class="dc-lines">${lines}</div>${viewHTML(r)}${nav}`;
   }
 
+  // Why was this wrong? Opens under the decision card, and stays open as you step through.
+  let whyOpen = false;
+  function whyHTML(r) {
+    let body = '';
+    if (r.k === 'move') {
+      if (!r.an || isForced(r)) return '';
+      const cands = candsFor(r), alt = candSel != null && cands[candSel] ? cands[candSel] : cands[0], mine = recPairs(r);
+      if (!alt || samePos(r, alt.m, mine) || !(recLoss(r) > 0.0005)) return '';
+      const pk = posKey(r, mine), pc = cands.find(c => posKey(r, c.m) === pk) || r.an.cands.find(c => c.i === r.an.played);
+      if (pc && alt.eq <= pc.eq) return '';   // only against a move that's better
+      body = whyOpen ? Why.compare(r.b[r.p], r.b[1 - r.p], mine, alt.m, pc && pc.pr, alt.pr, r.p === 0 ? 'you' : 'they', candSel ? `move ${candSel + 1}` : 'best').html : '';
+    } else {
+      if (!r.an || !(r.loss > 0.0005)) return '';
+      body = whyOpen ? `<p>${Why.cubeText(History._.cubeFacts(r))}</p>` : '';
+    }
+    return `<details class="why" id="rvWhy" ${whyOpen ? 'open' : ''}><summary>Why was this wrong?</summary>${body}</details>`;
+  }
   // other candidates (or cube numbers)
-  function moreHTML() {
+  function moreHTML() { return (sel == null || !rows[sel] || rows[sel].sep ? '' : whyHTML(rows[sel].r)) + candHTML(); }
+  function candHTML() {
     if (sel == null || !rows[sel] || rows[sel].sep) return '';
     const { r } = rows[sel];
     if (r.k === 'move') {
@@ -386,6 +404,8 @@ const Review = (() => {
       else if (view !== 'best') view = 'both';
       redraw();
     });
+    const wy = $('#rvWhy');
+    if (wy) wy.querySelector('summary').onclick = (e) => { e.preventDefault(); whyOpen = !whyOpen; redraw(); };
     const vw = $('#rvView');
     if (vw) vw.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; view = b.dataset.v; redraw(); };
     const db = $('#deepBtn');
@@ -433,7 +453,7 @@ const Review = (() => {
       }
       running = false;
       if (!$('#review').hidden) render(true);
-      if (Game.M === M && !M.over) Store.set('current', M);
+      if (Game.M === M && !M.over) Game.saveAnalysis();
       else { const hist = Store.get('history', []); const i = hist.findIndex(h => h.id === M.id); if (i >= 0) { const c = clone(M); c.cur = null; hist[i] = c; Store.set('history', hist); } }
     })();
   }

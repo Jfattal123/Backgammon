@@ -112,7 +112,7 @@ const History = (() => {
     }
     const p = rec.p, me = rec.b[p], opp = rec.b[1 - p];
     return { k: 'c', r: role, a: rec.action, l: r5(loss), kind, cv: rec.ctx.cube || 1, t: scoreTags(rec.ctx),
-      b: enc(me) + enc(opp), c: ctxC(rec.ctx), eq: [r5(a.nd), r5(a.dt), r5(a.dp)], right: dblRight ? (takeRight ? 'dt' : 'dp') : 'nd',
+      b: enc(me) + enc(opp), c: ctxC(rec.ctx), eq: [r5(a.nd), r5(a.dt), r5(a.dp)], pr: a.pr ? a.pr.slice(0, 5) : null, right: dblRight ? (takeRight ? 'dt' : 'dp') : 'nd',
       ph: situation(me, opp, [0, 1], rec.ctx, 99).ph };
   }
   // A finished, fully analysed game -> its log entry (null if not ready yet)
@@ -202,6 +202,24 @@ const History = (() => {
     if (cur) n += await record(cur).catch(() => 0);
     return n;
   }
+  // Saved matches whose analysis was cut short (the app was closed first): finish it in the background, one
+  // decision at a time, then log their games.
+  async function finish() {
+    if (typeof Game === 'undefined') return 0;
+    const todo = (r) => r.k === 'move' ? !r.an || r.luck == null : (r.k === 'cube' || r.k === 'take') && !r.an;
+    let n = 0;
+    for (const id of (Store.get('history', []) || []).map(m => m.id)) {
+      const m = (Store.get('history', []) || []).find(x => x.id === id);
+      if (!m || (Game.M && Game.M.id === id)) continue;   // the match on screen finishes its own
+      const miss = m.games.filter(g => g.result).flatMap(g => g.recs).filter(todo);
+      if (!miss.length) continue;
+      for (const r of miss) await Game.ensureAnalysis(r, Math.max(5, m.level || 5));
+      const h = Store.get('history', []) || [], i = h.findIndex(x => x.id === id);
+      if (i >= 0) { h[i] = m; Store.set('history', h); }
+      n += await record(m);
+    }
+    return n;
+  }
   async function setPractice(gameId, idx, tr) {
     const c = await all(), g = c.get(gameId);
     if (!g || !g.dec[idx]) return;
@@ -230,7 +248,7 @@ const History = (() => {
     await new Promise((res) => { try { const tx = d.transaction('games', 'readwrite'); tx.objectStore('games').clear(); tx.oncomplete = res; tx.onerror = res; } catch (e) { res(); } });
   }
 
-  return { record, backfill, all, setPractice, exportText, importText, clear, dec, ctxX, trim, samePos,
+  return { record, backfill, finish, all, setPractice, exportText, importText, clear, dec, ctxX, trim, samePos,
     // for tests
     _: { contact, allHome, shots, features, situation, scoreTags, moveFacts, cubeFacts, summarise, bestOf, enc } };
 })();

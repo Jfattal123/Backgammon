@@ -6,18 +6,30 @@ const MatExport = (() => {
   const pad = (s, n) => s.length >= n ? s + ' ' : s + ' '.repeat(n - s.length);
   const clean = (s) => String(s || '').replace(/[:\r\n]/g, ' ').trim().slice(0, 24) || 'Player';
 
+  // What was really played. In a tutor game a record keeps your first attempt (that's what is graded), but the
+  // board carried on from your second try, or from the best move if you chose to play it.
+  function playedSubs(r) {
+    if (r.retried && r.subs2) return r.subs2;
+    if (r.playedBest && r.an && r.an.cands && r.an.cands[0]) {
+      const m = r.an.cands[0].m; let n = 0; while (n + 1 < m.length && m[n] >= 0) n += 2;
+      return R.simulatePairs(r.b[r.p], r.b[1 - r.p], m.slice(0, n)).subs;
+    }
+    return r.subs;
+  }
+  const FLIP = { double: 'nodouble', nodouble: 'double', take: 'pass', pass: 'take' };
+  const didCube = (r) => r.tutorSwitched ? FLIP[r.action] : r.action;
   function moveText(r) {
-    const d = r.dice.slice().sort((a, b) => b - a).join('');
-    if (r.forcedNone || !r.subs || !r.subs.length) return d + ':';
-    return d + ': ' + r.subs.map(s => pt(s.from) + '/' + pt(s.to) + (s.hit ? '*' : '')).join(' ');
+    const d = r.dice.slice().sort((a, b) => b - a).join(''), subs = playedSubs(r);
+    if (r.forcedNone || !subs || !subs.length) return d + ':';
+    return d + ': ' + subs.map(s => pt(s.from) + '/' + pt(s.to) + (s.hit ? '*' : '')).join(' ');
   }
   // one game's decisions as cells [{side, text}]
   function cells(g) {
     const out = [];
     for (const r of g.recs || []) {
       if (r.k === 'move' && r.dice) out.push({ side: r.p, text: moveText(r) });
-      else if (r.k === 'cube' && r.action === 'double') out.push({ side: r.p, text: ' Doubles => ' + (r.ctx && r.ctx.cube ? r.ctx.cube * 2 : 2) });
-      else if (r.k === 'take') out.push({ side: r.p, text: r.action === 'take' ? ' Takes' : ' Drops' });
+      else if (r.k === 'cube' && didCube(r) === 'double') out.push({ side: r.p, text: ' Doubles => ' + (r.ctx && r.ctx.cube ? r.ctx.cube * 2 : 2) });
+      else if (r.k === 'take') out.push({ side: r.p, text: didCube(r) === 'take' ? ' Takes' : ' Drops' });
     }
     return out;
   }
@@ -64,6 +76,6 @@ const MatExport = (() => {
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
     return ('prime-' + clean(names[1]) + '-' + stamp).toLowerCase().replace(/[^a-z0-9-]+/g, '-') + '.mat';
   }
-  return { toMat, fileName };
+  return { toMat, fileName, playedSubs, didCube };
 })();
 if (typeof module !== 'undefined') module.exports = { MatExport };

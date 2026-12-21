@@ -89,9 +89,12 @@ const Stats = (() => {
     let l = 0, n = 0, won = 0;
     for (const g of use) { l += g.me.lc + g.me.lu; n += g.me.nc + g.me.nu; if (g.res.w === 0) won++; }
     const sp = gs.slice(-20).map(g => { const k = g.me.nc + g.me.nu; return k ? pr(g.me.lc + g.me.lu, k) : null; }).filter(x => x != null);
-    const now = Date.now(); let pool = 0, due = 0;
-    for (const g of gs) for (const d of g.dec) if (practicable(d)) { pool++; if (!d.tr || d.tr.due <= now) due++; }
-    return { total: gs.length, n: use.length, period: recent.length ? '30' : 'all', won, pr: pr(l, n), spark: sp, pool, due };
+    const now = Date.now(); let pool = 0, due = 0, cpool = 0, cdue = 0;
+    for (const g of gs) for (const d of g.dec) {
+      const ready = !d.tr || d.tr.due <= now;
+      if (practicable(d)) { pool++; if (ready) due++; } else if (cubePract(d)) { cpool++; if (ready) cdue++; }
+    }
+    return { total: gs.length, n: use.length, period: recent.length ? '30' : 'all', won, pr: pr(l, n), spark: sp, pool, due, cpool, cdue };
   }
 
   /* ---------- open / close ---------- */
@@ -250,7 +253,7 @@ const Stats = (() => {
         <div class="big num">${pc(g.a.loss, T)}</div><div class="muted small">of your equity lost, from ${pc(g.a.n, N)} of your decisions</div>
         <div class="kv3"><span>PR here</span><b class="num">${f1(g.a.pr)}</b><span>${g.checker ? 'All your checker plays' : 'All your cube decisions'}</span><b class="num">${f1(g.checker ? base.m : base.c)}</b><span>Mistakes</span><b class="num">${g.a.mist} of ${g.a.n}</b></div>
         ${trend(g.ds)}
-        <div class="row">${g.a.mist ? `<button class="btnx sm" data-ex="${g.id}">Examples</button>` : ''}${g.checker && g.ds.some(d => d.l >= MIST) ? `<button class="btnx sm" data-pr="${g.id}">Practise</button>` : ''}</div>
+        <div class="row">${g.a.mist ? `<button class="btnx sm" data-ex="${g.id}">Examples</button>` : ''}${g.ds.some(d => d.l >= MIST) ? `<button class="btnx sm" data-pr="${g.id}">Practise</button>` : ''}</div>
       </div>`).join('')}</div></div>`;
   }
   function table(title, note, rows, base, inG) {
@@ -332,6 +335,7 @@ const Stats = (() => {
   function boardHTML(d, opts = {}) {
     const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
     const st = { b: [me, opp], cubeOn: false };
+    if (d.k === 'c' && d.c) Object.assign(st, { cubeOn: true, cube: d.c.cv, owner: d.c.ow === -1 ? -1 : (d.c.ow === 1) === (d.r === 'd') ? 0 : 1 });
     if (d.k === 'm') { st.dice = d.d; st.diceP = 0; if (!opts.plain) st.compare = { p: 0, played: d.pl, best: d.be }; }
     return staticBoardSVG(st, { flip: Settings.flip, humanLight: Settings.humanLight, label: 'Your move (gold) and the best move (green)' });
   }
@@ -344,7 +348,7 @@ const Stats = (() => {
       <div class="ln"><span class="k green">Best</span><span class="num">${esc(R.notation(me, opp, d.be))}</span></div>
       <div class="muted small">Shots left: yours ${d.sh[0]}, best ${d.sh[1]}</div></div></div>`;
     const names = { nodouble: 'No double', double: 'Double', take: 'Take', pass: 'Pass' };
-    const right = { nd: 'no double', dt: 'double, take', dp: 'double, pass' }[d.right];
+    const right = cubeRight(d);
     return `<div class="ex"><div class="mini">${boardHTML(d, { plain: true })}</div><div class="exi">
       <div class="exh">${UI.chipFor(d.l)}<span class="num">−${d.l.toFixed(3)}</span><span class="muted small">${when}</span></div>
       <div class="ln"><span class="k amber">You</span><span>${names[d.a] || d.a}${d.cv > 1 ? ` (cube at ${d.cv})` : ''}</span></div>
@@ -357,15 +361,18 @@ const Stats = (() => {
     if (!xs.length) return;
     const card = UI.openCard(`<h2>${esc(g.label)}</h2><p class="sub">Your ${xs.length === 1 ? 'mistake' : `${xs.length} biggest mistakes`} here, largest first.${g.checker ? ' Gold: your move. Green: the best move. Pale: what both did.' : ''}</p>
       <div class="exs">${xs.map(exItem).join('')}</div>
-      <div class="row" style="justify-content:flex-end">${g.checker ? `<button class="btnx" id="exPr">Practise these</button>` : ''}<button class="btnx primary" id="exOk">Close</button></div>`, { wide: true });
+      <div class="row" style="justify-content:flex-end"><button class="btnx" id="exPr">Practise these</button><button class="btnx primary" id="exOk">Close</button></div>`, { wide: true });
     card.querySelector('#exOk').onclick = () => UI.closeCard();
     const p = card.querySelector('#exPr'); if (p) p.onclick = () => { UI.closeCard(true); practice(id); };
   }
 
   /* ---------- practice ---------- */
   const practicable = (d) => d.k === 'm' && d.l >= MIST && d.b && d.be && d.be.length;
+  const cubePract = (d) => d.k === 'c' && d.l >= MIST && d.b && d.c && d.eq;
+  const isCubeId = (id) => !!id && (id === 'cube' || id.startsWith('cube:') || id.startsWith('ck:'));
   function practicePool(id, src) {
-    let ds = (src || dec).filter(practicable);
+    let ds = (src || dec).filter(isCubeId(id) ? cubePract : practicable);
+    if (id === 'cube') return ds;
     if (id) { const g = groupById(id); const set = new Set(g ? g.ds : []); ds = ds.filter(d => set.has(d)); }
     return ds;
   }
@@ -381,17 +388,58 @@ const Stats = (() => {
     const due = pool.filter(d => !d.tr || d.tr.due <= now).sort((a, b) => b.l - a.l);
     const later = pool.filter(d => d.tr && d.tr.due > now).sort((a, b) => a.tr.due - b.tr.due);
     const list = due.concat(later).slice(0, 10);
-    const label = id ? (groupById(id) || {}).label : null;
+    const label = id === 'cube' ? 'Cube' : id ? (groupById(id) || {}).label : null;
     close();
     run = { list, i: 0, good: 0, done: 0, stop: false, label };
     while (run && !run.stop && run.i < run.list.length) {
       const d = run.list[run.i];
-      const r = await puzzle(d, run.i, run.list.length, label);
+      const r = await (d.k === 'c' ? cubePuzzle : puzzle)(d, run.i, run.list.length, label);
       if (!run || run.stop) break;
       if (r === 'again') continue;
       run.i++;
     }
     if (run && !run.stop) practiceDone();
+  }
+  function grade(d, ok) {
+    const box = ok ? Math.min(4, ((d.tr && d.tr.box) || 0) + 1) : 0;
+    const tr = { box, due: Date.now() + BOX_DAYS[box] * 864e5, n: ((d.tr && d.tr.n) || 0) + 1, ok: ((d.tr && d.tr.ok) || 0) + (ok ? 1 : 0), last: Date.now() };
+    d.tr = tr;
+    History.setPractice(d._g.id, d._i, tr).catch(() => { });
+    run.done++; if (ok) run.good++;
+  }
+  // A cube decision: the real position, score and cube. Graded with the engine's own numbers from the game.
+  const CUBE_NAMES = { nodouble: 'No double', double: 'Double', take: 'Take', pass: 'Pass' };
+  const cubeRight = (d) => d.r === 't' ? (d.eq[1] <= d.eq[2] ? 'take' : 'pass') : { nd: d.eq[1] > d.eq[2] && d.eq[2] <= d.eq[0] && d.eq[0] > 0 ? 'no double (too good)' : 'no double', dt: 'double, take', dp: 'double, pass' }[d.right];
+  function cubeLossOf(d, a) {
+    const [nd, dt, dp] = d.eq, dbl = Math.min(dt, dp);
+    return Math.max(0, a === 'double' ? Math.max(nd, dbl) - dbl : a === 'nodouble' ? Math.max(nd, dbl) - nd : a === 'take' ? dt - dbl : dp - dbl);
+  }
+  function scoreLine(d) {
+    const c = d.c, mine = d.r === 'd', me = mine ? c.s[0] : c.s[1], op = mine ? c.s[1] : c.s[0];
+    return (c.mt ? `${c.mt}-point match, you ${me}, them ${op}` : `Single game${c.j ? ', Jacoby rule' : ''}`) + ` · cube ${c.cv === 1 && c.ow === -1 ? 'not turned yet' : 'at ' + c.cv}`;
+  }
+  function cubePuzzle(d, i, n, label) {
+    const info = `Practice ${i + 1} of ${n}${label ? ' · ' + label : ''} · from ${day(d._g.t)}`;
+    if (!Game.startCubeDrill({ b: d.b, c: d.c, r: d.r, info })) { run = null; return Promise.resolve('stop'); }
+    const opts = d.r === 'd' ? ['double', 'nodouble'] : ['take', 'pass'];
+    return new Promise(resolve => {
+      const wire = (t, cb) => { t.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c === 'stop') { stopPractice(); resolve('stop'); return; } cb(b.dataset.c); }; };
+      const t = UI.banner(`<div class="thead"><span class="chip plain num">${i + 1} of ${n}</span><span class="title">${d.r === 'd' ? 'Your roll. Double?' : `They double to ${d.c.cv * 2}. Take?`}</span></div>
+        <div class="tmsg">${scoreLine(d)}.</div>
+        <div class="actions">${opts.map(o => `<button class="btnx primary" data-c="${o}">${CUBE_NAMES[o]}</button>`).join('')}<button class="btnx" data-c="stop">Stop</button></div>`);
+      wire(t, (a) => {
+        const loss = cubeLossOf(d, a), ok = loss < MIST;
+        grade(d, ok);
+        const v = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3);
+        const head = loss < 0.0005 ? '<span class="chip good">Right</span><span class="title">You found it</span>'
+          : ok ? `<span class="chip good">Fine</span><span class="title">Very close</span><span class="chip plain num">${fmtLoss(loss)}</span>`
+          : `${UI.chipFor(loss)}<span class="title">Not right</span><span class="chip plain num">${fmtLoss(loss)}</span>`;
+        const t2 = UI.banner(`<div class="thead">${head}</div>
+          <div class="tmsg">Right: <b>${cubeRight(d)}</b>. In the game you chose <b>${CUBE_NAMES[d.a].toLowerCase()}</b> (${fmtLoss(d.l)}). ${Why.cubeText(d)}<br><span class="num small">${d.r === 'd' ? 'For you' : 'For them'}: no double ${v(d.eq[0])} · take ${v(d.eq[1])} · pass ${v(d.eq[2])}</span></div>
+          <div class="actions">${!ok ? '<button class="btnx" data-c="again">Try again</button>' : ''}<button class="btnx primary" data-c="next">${i + 1 < n ? 'Next position' : 'Finish'}</button><button class="btnx" data-c="stop">Stop</button></div>`);
+        wire(t2, (c) => { UI.hideBanner(); resolve(c); });
+      });
+    });
   }
   async function puzzle(d, i, n, label) {
     const me = History.dec(d.b.slice(0, 25)), opp = History.dec(d.b.slice(25));
@@ -402,11 +450,7 @@ const Stats = (() => {
     if (res.error) { UI.toast('Couldn’t check that move'); return 'next'; }
     const loss = res.loss, ok = loss < MIST;
     // spaced repetition: right -> see it later and later; wrong -> again next session
-    const box = ok ? Math.min(4, ((d.tr && d.tr.box) || 0) + 1) : 0;
-    const tr = { box, due: Date.now() + BOX_DAYS[box] * 864e5, n: ((d.tr && d.tr.n) || 0) + 1, ok: ((d.tr && d.tr.ok) || 0) + (ok ? 1 : 0), last: Date.now() };
-    d.tr = tr;
-    History.setPractice(d._g.id, d._i, tr).catch(() => { });
-    run.done++; if (ok) run.good++;
+    grade(d, ok);
     const mine = R.notation(me, opp, res.played), best = R.notation(me, opp, res.best), orig = R.notation(me, opp, d.pl);
     const isBest = History.samePos(me, opp, res.played, res.best);
     const head = isBest ? `<span class="chip good">Best play</span><span class="title">You found it</span>`
@@ -430,7 +474,7 @@ const Stats = (() => {
   }
   function practiceDone() {
     const r = run; run = null;
-    const card = UI.openCard(`<h2>Practice done</h2><p class="sub">You found a good play (losing less than ${MIST.toFixed(2)}) in <b>${r.good} of ${r.done}</b> position${r.done === 1 ? '' : 's'}.</p>
+    const card = UI.openCard(`<h2>Practice done</h2><p class="sub">You got it right (losing less than ${MIST.toFixed(2)}) in <b>${r.good} of ${r.done}</b> position${r.done === 1 ? '' : 's'}.</p>
       <p class="muted small">Positions you got right come back after longer and longer gaps (1, 3, 7, then 21 days). Ones you missed come back next time.</p>
       <div class="row" style="justify-content:flex-end"><button class="btnx" id="pdStats">Your stats</button><button class="btnx primary" id="pdOk">Back to the game</button></div>`, { dismiss: false });
     card.querySelector('#pdOk').onclick = () => { UI.closeCard(true); Game.endDrill(); };
@@ -443,13 +487,16 @@ const Stats = (() => {
     Game.endDrill();
   }
   function practiceCard() {
-    const pool = practicePool(), now = Date.now();
-    if (!pool.length) return '';
+    const pool = practicePool(), now = Date.now(), cp = practicePool('cube');
+    if (!pool.length && !cp.length) return '';
+    const cdue = cp.filter(d => !d.tr || d.tr.due <= now).length;
+    const cube = cp.length ? `<button class="btnx" data-pr="cube">${cdue ? `Practise ${Math.min(10, cdue)} cube decision${Math.min(10, cdue) === 1 ? '' : 's'}` : 'Cube decisions anyway'}</button>` : '';
+    if (!pool.length) return `<div class="sxc"><h2>Practice</h2><p>${cp.length} cube mistake${cp.length === 1 ? '' : 's'} from these games can be practised.</p><div class="row">${cube}</div></div>`;
     const due = pool.filter(d => !d.tr || d.tr.due <= now).length, tried = pool.filter(d => d.tr), right = tried.filter(d => d.tr.box > 0).length;
     return `<div class="sxc"><h2>Practice</h2>
-      <p>${pool.length} of your mistakes from these games can be practised: ${due} ready now${tried.length ? `, ${right} of the ${tried.length} you’ve tried are currently right` : ''}.</p>
+      <p>${pool.length} of your checker mistakes${cp.length ? ` and ${cp.length} cube mistake${cp.length === 1 ? '' : 's'}` : ''} from these games can be practised. Checker plays: ${due} ready now${tried.length ? `, ${right} of the ${tried.length} you’ve tried are currently right` : ''}.</p>
       <p class="muted small">Each one is your real position and roll. Play it on the board and the engine grades your answer at the same strength as the original analysis.</p>
-      <button class="btnx primary" data-pr="" ${due ? '' : 'disabled'}>Practise ${Math.min(10, due || pool.length)} positions</button></div>`;
+      <div class="row"><button class="btnx primary" data-pr="" ${due ? '' : 'disabled'}>Practise ${Math.min(10, due || pool.length)} positions</button>${cube}</div></div>`;
   }
 
   /* ---------- backup ---------- */
